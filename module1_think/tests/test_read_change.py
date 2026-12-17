@@ -90,3 +90,54 @@ class AIChecked(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Part3NoAI(unittest.TestCase):
+    FACTS = []
+
+    def test_both_police(self):
+        self.assertEqual(kinds("Both police teams are not available"),
+                         [("remove_unit", "police_1"), ("remove_unit", "police_2")])
+
+    def test_no_police(self):
+        self.assertEqual(kinds("No police available"), [("remove_unit", "police_1"), ("remove_unit", "police_2")])
+
+    def test_broke_down(self):
+        self.assertEqual(kinds("Ambulance 2 broke down"), [("remove_unit", "ambulance_2")])
+
+    def test_keep_one_ambulance_back_is_the_slower(self):
+        with no_key():
+            c = read_change("Keep one ambulance back", [])
+        self.assertEqual([(x.kind, x.target) for x in c], [("reserve_unit", "ambulance_2")])   # 10 min vs 9
+        self.assertIn("slower by travel time: ambulance_2", c[0].note)
+        self.assertIn("ambulance_1 9 min", c[0].note)
+
+    def test_slower_follows_travel_times(self):
+        from shared.shapes import TravelTime
+        fake = [TravelTime(unit="ambulance_1", zone=z, minutes=12) for z in ("house_a", "house_b")] + \
+               [TravelTime(unit="ambulance_2", zone=z, minutes=5) for z in ("house_a", "house_b")]
+        with no_key(), mock.patch("shared.connect.travel_times", lambda *a: fake):
+            c = read_change("Keep one ambulance back", [])
+        self.assertEqual(c[0].target, "ambulance_1")
+
+    def test_travel_times_failure_is_said(self):
+        def boom(*a):
+            raise RuntimeError("down")
+        with no_key(), mock.patch("shared.connect.travel_times", boom):
+            c = read_change("Keep one ambulance back", [])
+        self.assertEqual(c[0].target, "ambulance_2")
+        self.assertIn("travel times not available (RuntimeError)", c[0].note)
+
+    def test_one_ambulance_broke_down_is_not_guessed(self):
+        self.assertEqual(kinds("One ambulance broke down"), [])
+
+    def test_police_team_1_still_only_team_1(self):
+        self.assertEqual(kinds("Police team one is not available"), [("remove_unit", "police_1")])
+
+    def test_ai_one_ambulance_must_match_the_slower(self):
+        def ask(*a, **k):
+            return {"changes": [{"kind": "reserve_unit", "target": "ambulance_1",
+                                 "quote": "Keep one ambulance back"}]}, "t"
+        with mock.patch.object(ai, "ask_json", ask):
+            c = read_change("Keep one ambulance back", [])
+        self.assertEqual([(x.kind, x.target) for x in c], [("reserve_unit", "ambulance_2")])
