@@ -172,6 +172,9 @@ details.check summary b { font-weight: 600; } details.check summary::marker { co
 .st-key-pane_map [data-testid="stDeckGlJsonChart"], .st-key-pane_map [data-testid="stDeckGlJsonChart"] > div { height: max(300px, calc(var(--view) - 216px)) !important; }
 .st-key-pane_map [data-testid="stDeckGlJsonChart"] { border-radius: 16px; overflow: hidden; background: #f6f2fb; }
 
+/* ---------- what if ---------- */
+.st-key-whatif_box iframe { height: max(430px, calc(var(--view) - 4px)) !important; border-radius: 24px; }
+
 /* ---------- working ---------- */
 .st-key-busy { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .st-key-busy h3 { font-size: 30px; font-weight: 700; } .st-key-busy p { max-width: 46ch; color: var(--soft); } .st-key-busy > * { width: auto !important; }

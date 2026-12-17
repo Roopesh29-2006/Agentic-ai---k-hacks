@@ -532,7 +532,7 @@ if todo == "plan" and ready():
     st.rerun()
 
 r = ss.result
-if ss.view != "report" and not r:
+if ss.view not in ("report", "whatif") and not r:
     ss.view = "report"
 
 # ---------- top bar ----------
@@ -896,7 +896,10 @@ def agents_view():
 
 
 with st.container(key=f"view_{ss.view}"):
-    if ss.view == "phones" and board:
+    if ss.view == "whatif":
+        from module3_plan import whatif
+        whatif.render()
+    elif ss.view == "phones" and board:
         board.render(r, ss)
     else:
         {"plan": plan_view, "map": map_view, "agents": agents_view}.get(ss.view, report_view)()
@@ -904,6 +907,7 @@ with st.container(key=f"view_{ss.view}"):
 # ---------- the floating bar, and one main action ----------
 NAV = [("report", "Report", ":material/campaign:"), ("plan", "Plan", ":material/view_timeline:"),
        ("map", "Map", ":material/map:"), ("agents", "Agents", ":material/forum:")]
+NAV.append(("whatif", "What if", ":material/touch_app:"))
 if board:
     NAV.append(("phones", "Phones", ":material/phone_iphone:"))
 with st.container(horizontal=True, vertical_alignment="center", key="dock"):
@@ -911,7 +915,7 @@ with st.container(horizontal=True, vertical_alignment="center", key="dock"):
         for v, label, icon in NAV:
             on = ss.view == v
             st.button(label, icon=icon, key=f"nav_{v}", type="primary" if on else "secondary", on_click=go, args=(v,),
-                      disabled=v != "report" and not r, help=None if on else label if r or v == "report" else f"{label}: make a plan first")
+                      disabled=v not in ("report", "whatif") and not r, help=None if on else label if r or v in ("report", "whatif") else f"{label}: make a plan first")
         if st.button("Record", icon=":material/description:", key="nav_record", disabled=not r, help="Full report and decision record"):
             report_dialog()
     if not r:
