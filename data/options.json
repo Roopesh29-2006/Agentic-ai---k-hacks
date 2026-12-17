@@ -17,6 +17,23 @@
   "group": "POL_HOLD"
  },
  {
+  "option_id": "POL_POWER",
+  "department": "police",
+  "action": "Bring a portable power unit for the junction signals",
+  "units": [
+   "police_1",
+   "police_2"
+  ],
+  "zone": "junction_1",
+  "minutes": 8,
+  "needs": [],
+  "gives": [
+   "manned:junction_1"
+  ],
+  "cuts": [],
+  "group": "POL_HOLD"
+ },
+ {
   "option_id": "POL_CLEAR",
   "department": "police",
   "action": "Clear the access road",
@@ -232,6 +249,26 @@
   "group": "AMB_A"
  },
  {
+  "option_id": "AMB_A_FAR",
+  "department": "fire_rescue",
+  "action": "Take casualties to a hospital outside the power cut",
+  "units": [
+   "ambulance_1",
+   "ambulance_2"
+  ],
+  "zone": "house_a",
+  "minutes": 8,
+  "needs": [
+   "people_out:house_a",
+   "passable:ambulance_route"
+  ],
+  "gives": [
+   "moved:house_a"
+  ],
+  "cuts": [],
+  "group": "AMB_A"
+ },
+ {
   "option_id": "AMB_B",
   "department": "fire_rescue",
   "action": "Take casualties from house B to hospital",
@@ -241,6 +278,26 @@
   ],
   "zone": "house_b",
   "minutes": 3,
+  "needs": [
+   "people_out:house_b",
+   "passable:ambulance_route"
+  ],
+  "gives": [
+   "moved:house_b"
+  ],
+  "cuts": [],
+  "group": "AMB_B"
+ },
+ {
+  "option_id": "AMB_B_FAR",
+  "department": "fire_rescue",
+  "action": "Take casualties to a hospital outside the power cut",
+  "units": [
+   "ambulance_2",
+   "ambulance_1"
+  ],
+  "zone": "house_b",
+  "minutes": 8,
   "needs": [
    "people_out:house_b",
    "passable:ambulance_route"

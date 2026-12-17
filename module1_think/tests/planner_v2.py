@@ -6,6 +6,7 @@ import math
 from ortools.sat.python import cp_model
 
 from shared.shapes import Change, Plan, PlanStep, Proposal, TravelTime
+from module1_think.agents import REMOTE_HOLD
 
 MOVE_MINUTES = 2          # our assumption: moving between two zones at the scene
 HORIZON = 600             # minutes
@@ -66,8 +67,8 @@ def make_plan(proposals: list[Proposal], times: list[TravelTime], changes: list[
             return math.ceil(trip[b.unit, b.zone].minutes)
         return 0 if a.zone == b.zone else MOVE_MINUTES
 
-    def holds(p):
-        return any(g.startswith("manned:") for g in p.gives)
+    def holds(p):                                   # test copy only: a remote hold (POL_POWER) does not stay
+        return any(g.startswith("manned:") for g in p.gives) and p.option_id not in REMOTE_HOLD
 
     for i, a in enumerate(proposals):
         for b in proposals[i + 1:]:

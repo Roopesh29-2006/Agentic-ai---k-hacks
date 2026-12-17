@@ -50,6 +50,9 @@ def held(steps, cond):
     starts a job somewhere else. Returns a list of (from, until) intervals."""
     out = []
     for g in (s for s in steps if cond in s.gives):
+        if g.option_id in HZ.get("remote_hold_options", []):
+            out.append((g.end, NEVER))                   # e.g. portable signal power: safe after the team leaves
+            continue
         later = [x.start for x in steps if x.unit == g.unit and x is not g and x.start >= g.start and x.zone != g.zone]
         out.append((g.end, min(later, default=NEVER)))
     return out
@@ -320,8 +323,14 @@ def data_trust(plan: Plan, facts, arrivals):
 
 
 # ---------- 5. side effects ----------
-def side_effects(plan: Plan, warnings: list[CascadeWarning]):
+def side_effects(plan: Plan, warnings: list[CascadeWarning], facts=()):
     notes = []
+    if fact(list(facts), "hospital_backup") != "confirmed":
+        near = [s.option_id for s in plan.steps if any(g.startswith("moved:") for g in s.gives)
+                and s.option_id not in HZ.get("far_hospital_options", [])]
+        if near:
+            notes.append(f"{', '.join(near)} take casualties to the near hospital, whose backup power is not "
+                         f"confirmed.")
     for s in plan.steps:
         for node in sorted(downstream(s.cuts)):
             if node.startswith("junction"):
@@ -346,4 +355,4 @@ def judge(plan: Plan, facts: list[Fact], arrivals: list[Arrival], warnings: list
           changes: list[Change]) -> list[Verdict]:
     changes = list(changes or [])
     return [safety(plan, facts, changes), feasibility(plan, arrivals or [], changes), fairness(plan, facts),
-            data_trust(plan, facts, arrivals or []), side_effects(plan, warnings or [])]
+            data_trust(plan, facts, arrivals or []), side_effects(plan, warnings or [], facts)]
