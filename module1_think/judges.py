@@ -100,15 +100,22 @@ def nameable(option_id, changes) -> Optional[str]:
     return option_id if others else None
 
 
+TIMING = "timing"      # marker: a timing problem, never a reason to reject an option
+
+
 def _verdict(judge, problems, changes, warn_only=False, ok="No problems found."):
-    """problems: list of (option_id or None, text)."""
+    """problems: list of (option_id, None or TIMING, text)."""
     if not problems:
         return Verdict(judge=judge, result="pass", reason=ok)
+    timing_only = all(oid == TIMING for oid, _ in problems)
+    problems = [(None if oid == TIMING else oid, t) for oid, t in problems]
     text = " ".join(dict.fromkeys(t for _, t in problems))
     if warn_only:
         return Verdict(judge=judge, result="warn", reason=text)
     name = next((n for oid, _ in problems if (n := nameable(oid, changes))), None)
-    if name is None:
+    if timing_only:
+        text += " This is a timing problem, not a bad choice: replan with the slower times; no option is rejected."
+    elif name is None:
         text += " No option can be rejected for this without losing needed work: units must hold until it is fixed."
     return Verdict(judge=judge, result="block", option_id=name, reason=text)
 
@@ -245,7 +252,7 @@ def feasibility(plan: Plan, arrivals: list[Arrival], changes):
                 need = a.end + move_gap(a, b, arr)
                 trip = "takes casualties to hospital" if any(g.startswith("moved:") for g in a.gives) else \
                     f"works in {a.zone}"
-                problems.append((b.option_id, f"{unit} {trip} until minute {a.end} and cannot be at {b.zone} "
+                problems.append((TIMING, f"{unit} {trip} until minute {a.end} and cannot be at {b.zone} "
                                               f"before minute {need:g}, but {b.option_id} starts at minute {b.start}."))
     for unit, ss in by_unit.items():
         first = ss[0]
@@ -255,10 +262,10 @@ def feasibility(plan: Plan, arrivals: list[Arrival], changes):
         if a.simulated is None:
             problems.append((first.option_id, f"The traffic simulation says {unit} never reaches {first.zone}."))
         elif first.start < a.planned:
-            problems.append((first.option_id, f"{first.option_id} starts at minute {first.start} but {unit} needs "
+            problems.append((TIMING, f"{first.option_id} starts at minute {first.start} but {unit} needs "
                                               f"{a.planned:g} minutes to get there."))
         elif a.simulated > first.start + LATE_OK:
-            problems.append((first.option_id, f"The traffic simulation says {unit} arrives at minute {a.simulated:g}, "
+            problems.append((TIMING, f"The traffic simulation says {unit} arrives at minute {a.simulated:g}, "
                                               f"but {first.option_id} starts at minute {first.start}."))
     return _verdict("feasibility", problems, changes, ok="Every unit exists, is free, and gets there in time.")
 

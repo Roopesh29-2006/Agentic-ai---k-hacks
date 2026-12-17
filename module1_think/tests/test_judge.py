@@ -275,3 +275,35 @@ class GroupB(unittest.TestCase):
     def test_11_step_shorter_than_work(self):
         fa = next(s for s in BASE.steps if s.option_id == "FIRE_A")
         self.assertIn("work takes 8", self.blocks(run(edit(BASE, "FIRE_A", end=fa.start + 3)), "feasibility"))
+
+
+class LateIsTiming(unittest.TestCase):
+    def check_timing(self, v):
+        f = v["feasibility"]
+        self.assertEqual(f.result, "block", f.reason)
+        self.assertIsNone(f.option_id)
+        self.assertIn("timing problem", f.reason)
+
+    def test_starts_before_arrival(self):
+        self.check_timing(run(edit(BASE, "POL_CLEAR", start=1, end=4)))
+
+    def test_simulation_late(self):
+        arr = [a.model_copy(update={"simulated": a.planned + 5}) if a.option_id == "FLD_DETOUR" else a
+               for a in arrivals(BASE)]
+        self.check_timing(run(BASE, arr=arr))
+
+    def test_no_time_between_jobs(self):
+        fa = next(s for s in BASE.steps if s.option_id == "FIRE_A")
+        fb = next(s for s in BASE.steps if s.option_id == "FIRE_B")
+        self.check_timing(run(edit(BASE, "FIRE_B", start=fa.end, end=fa.end + (fb.end - fb.start))))
+
+    def test_late_eb_section_not_rejected(self):
+        # EB_SECTION has other options in its group, but lateness must not reject it
+        arr = [a.model_copy(update={"simulated": a.planned + 5}) if a.option_id == "EB_SECTION" else a
+               for a in arrivals(BASE)]
+        self.check_timing(run(BASE, arr=arr))
+
+    def test_never_arrives_is_still_a_choice_problem(self):
+        v = run(BASE, arr=arrivals(BASE, never=("AMB_A",)))["feasibility"]
+        self.assertEqual(v.result, "block")
+        self.assertNotIn("timing problem", v.reason)

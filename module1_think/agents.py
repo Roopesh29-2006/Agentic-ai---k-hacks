@@ -240,7 +240,7 @@ def fallback_picks(view, why):
                 for i, o in enumerate(view["options"]) if o["group"] == g for u in o["available_units"]]
         _, _, o, u = min(rows, key=lambda r: (r[0], r[1]))
         main = (true_reasons(view, o["option_id"], u["unit"]) or ["other"])[0]
-        picks.append({"option_id": o["option_id"], "unit": u["unit"], "main_reason": main,
+        picks.append({"option_id": o["option_id"], "unit": u["unit"], "main_reason": main, "fallback": why,
                       "reason": f"Fallback, AI not used ({why}): lowest ready-at minute in group {g}. "
                                 + code_reason(view, o["option_id"], u["unit"])})
     return picks
@@ -249,7 +249,11 @@ def fallback_picks(view, why):
 def finish_reason(view, pick):
     """Keep the AI's reason only if its main_reason is true; otherwise code writes it and says so."""
     main, oid, unit = pick["main_reason"], pick["option_id"], pick["unit"]
-    if pick["reason"].startswith("Fallback"):
+    if pick.get("moved_from"):                           # code changed the unit: the AI's sentence no longer fits
+        head = f'Fallback, AI not used ({pick["fallback"]}). ' if pick.get("fallback") else ""
+        return (head + f'Reason written by code: {pick["moved_from"]} already has another job, so {unit} takes this '
+                       f'one and both units work at the same time. ' + code_reason(view, oid, unit))
+    if pick.get("fallback"):
         return f'{pick["reason"]} [main_reason: {main}, true]'
     if main != "other" and reason_is_true(main, view, oid, unit):
         return f'{pick["reason"]} [main_reason: {main}, checked: true]'
@@ -319,19 +323,25 @@ def apply_warnings(p, view, facts, warnings, avail):
     return p
 
 
-def use_both_units(p, view, used):
+def _free_unit(view, option_id, used):
+    o = next((x for x in view["options"] if x["option_id"] == option_id), None)
+    return next((u["unit"] for u in (o["available_units"] if o else []) if u["unit"] not in used), None)
+
+
+def spread_pick(pick, view, used):
     """Two jobs, two units: if this unit already has a job in this department and another allowed unit is free,
-    give this job to the free unit so both work at the same time."""
-    if p.unit not in used:
-        return p
-    o = next((x for x in view["options"] if x["option_id"] == p.option_id), None)
-    free = [u for u in (o["available_units"] if o else []) if u["unit"] not in used]
-    if not free:
-        return p
-    old, new = p.unit, free[0]
-    p.unit = new["unit"]
-    p.reason += (f" Code: {old} already has another job, so {new['unit']} takes this one (ready at minute "
-                 f"{new['ready_at_minute']}) and both units work at the same time.")
+    give this job to the free unit so both work at the same time. Marks the pick so its reason is rewritten."""
+    if pick["unit"] in used and (new := _free_unit(view, pick["option_id"], used)):
+        return {**pick, "unit": new, "moved_from": pick["unit"]}
+    return pick
+
+
+def use_both_units(p, view, used):
+    """Same rule after a rule-C switch (whose reason is already written by code)."""
+    if p.unit in used and (new := _free_unit(view, p.option_id, used)):
+        old, p.unit = p.unit, new
+        p.reason = (f"Reason written by code: {old} already has another job, so {new} takes this one and both units "
+                    f"work at the same time. " + p.reason)
     return p
 
 
@@ -347,6 +357,7 @@ def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWa
         view, picks = fut.result()
         used = set()
         for pick in picks:
+            pick = spread_pick(pick, view, used)
             LAST_PICKS.append({"department": view["department"], "option_id": pick["option_id"], "unit": pick["unit"],
                                "main_reason": pick["main_reason"],
                                "true": pick["main_reason"] != "other"
