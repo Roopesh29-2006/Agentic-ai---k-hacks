@@ -249,10 +249,9 @@ with st.sidebar:
     with st.container(key="op_card"):
         op_now = (ss.get("operator") or "").strip()
         initials = "".join(w[0] for w in op_now.split()[:2]).upper() or "?"
-        with st.container(horizontal=True, vertical_alignment="center"):
-            st.markdown(f'<span class="avatar">{e(initials)}</span>', unsafe_allow_html=True, width="content")
-            st.text_input("Operator name", key="operator", placeholder="Your name (needed to approve)",
-                          label_visibility="collapsed")
+        st.markdown(f'<span class="avatar">{e(initials)}</span>', unsafe_allow_html=True)
+        st.text_input("Operator name", key="operator", placeholder="Your name (needed to approve)",
+                      label_visibility="collapsed")
         if op_now:
             st.markdown(f'<div class="signed">✓ Signed in as {e(op_now)}</div>', unsafe_allow_html=True)
 
@@ -278,13 +277,14 @@ with st.sidebar:
 
 # ---------- top bar ----------
 with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
-    st.markdown('<div class="brand"><span class="logo">🚨</span><div>City Response Control Room'
+    st.markdown('<div class="brand"><span class="logo">🚨</span><div><span class="name">City Response Control Room</span>'
                 f'<small>{e(AREA["name"])} · all times and units are invented</small></div></div>',
                 unsafe_allow_html=True, width="content")
     st.space("stretch")
     op_now = (ss.get("operator") or "").strip()
-    st.markdown(f'<span class="op-pill">👤 {e(op_now)}</span>' if op_now
-                else '<span class="op-pill none">👤 No operator</span>', unsafe_allow_html=True, width="content")
+    op_init = "".join(w[0] for w in op_now.split()[:2]).upper() or "?"
+    st.markdown(f'<span class="op-chip{"" if op_now else " none"}"><span class="avatar sm">{e(op_init)}</span>'
+                f'{e(op_now) or "No operator"}</span>', unsafe_allow_html=True, width="content")
     top_replay = st.button("▶ Replay saved run (not live)", key="top_replay")
     top_restart = st.button("Start over", key="top_restart")
 
@@ -294,8 +294,11 @@ if side_replay or top_replay:
     play_replay()
 
 if fake:
-    st.markdown(f'<div class="note"><b>DEMO MODE</b>{len(fake)} parts give sample answers, not real results '
-                '(see the sidebar).</div>', unsafe_allow_html=True)
+    with st.popover(f"Demo mode · {len(fake)} parts use sample answers", icon=":material/info:", key="demo_strip",
+                    width="stretch"):
+        st.markdown("".join(f'<span class="tag">{e(PLAIN.get(n, n))}</span>' for n in fake), unsafe_allow_html=True)
+        st.caption("These parts are not connected yet. Their answers are samples, not real results. "
+                   "The same list is in the sidebar.")
 show_notices(ss.ui_notices)
 
 # ---------- report box ----------
