@@ -1,0 +1,11 @@
+{
+ "fact": "hospital_backup",
+ "asked_by": "eb",
+ "text": "Is the hospital's backup power confirmed?",
+ "answers": {
+  "Yes": "confirmed",
+  "No": "failed",
+  "Don't know": "unknown"
+ },
+ "if_unknown": "Treat the backup as failed"
+}

@@ -1,0 +1,32 @@
+[
+ {
+  "judge": "safety",
+  "result": "block",
+  "option_id": "EB_WHOLE",
+  "reason": "It cuts power to a hospital whose backup is not confirmed."
+ },
+ {
+  "judge": "feasibility",
+  "result": "pass",
+  "option_id": null,
+  "reason": "Sample pass."
+ },
+ {
+  "judge": "fairness",
+  "result": "pass",
+  "option_id": null,
+  "reason": "Sample pass."
+ },
+ {
+  "judge": "data_trust",
+  "result": "pass",
+  "option_id": null,
+  "reason": "Sample pass."
+ },
+ {
+  "judge": "side_effects",
+  "result": "pass",
+  "option_id": null,
+  "reason": "Sample pass."
+ }
+]

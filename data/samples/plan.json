@@ -1,0 +1,240 @@
+{
+ "status": "ok",
+ "steps": [
+  {
+   "option_id": "POL_CLEAR",
+   "department": "police",
+   "unit": "police_2",
+   "zone": "access_road",
+   "action": "Clear the access road",
+   "needs": [],
+   "gives": [
+    "clear:access_road"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for POL_CLEAR",
+   "start": 3,
+   "end": 6,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "POL_HOLD",
+   "department": "police",
+   "unit": "police_1",
+   "zone": "junction_1",
+   "action": "Direct traffic at the junction by hand",
+   "needs": [],
+   "gives": [
+    "manned:junction_1"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for POL_HOLD",
+   "start": 4,
+   "end": 5,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "FLD_DETOUR",
+   "department": "flood",
+   "unit": "pump_1",
+   "zone": "junction_1",
+   "action": "Check and mark a dry detour",
+   "needs": [],
+   "gives": [
+    "passable:ambulance_route"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for FLD_DETOUR",
+   "start": 5,
+   "end": 9,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "EB_SECTION",
+   "department": "eb",
+   "unit": "eb_crew",
+   "zone": "section_1",
+   "action": "Cut only the section feeding the houses",
+   "needs": [
+    "manned:junction_1"
+   ],
+   "gives": [
+    "power_off:houses"
+   ],
+   "cuts": [
+    "section_1"
+   ],
+   "reason": "Sample reason for EB_SECTION",
+   "start": 8,
+   "end": 14,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "EB_TEST",
+   "department": "eb",
+   "unit": "eb_tester",
+   "zone": "section_1",
+   "action": "Second person tests that the line is dead",
+   "needs": [
+    "power_off:houses"
+   ],
+   "gives": [
+    "power_confirmed:houses"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for EB_TEST",
+   "start": 14,
+   "end": 17,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "FIRE_A",
+   "department": "fire_rescue",
+   "unit": "engine_1",
+   "zone": "house_a",
+   "action": "Put out the fire in house A",
+   "needs": [
+    "power_confirmed:houses",
+    "clear:access_road"
+   ],
+   "gives": [
+    "fire_out:house_a"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for FIRE_A",
+   "start": 17,
+   "end": 25,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "RES_A",
+   "department": "fire_rescue",
+   "unit": "rescue_1",
+   "zone": "house_a",
+   "action": "Bring people out of house A",
+   "needs": [
+    "fire_out:house_a"
+   ],
+   "gives": [
+    "people_out:house_a"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for RES_A",
+   "start": 25,
+   "end": 31,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "FIRE_B",
+   "department": "fire_rescue",
+   "unit": "engine_1",
+   "zone": "house_b",
+   "action": "Put out the fire in house B",
+   "needs": [
+    "power_confirmed:houses",
+    "clear:access_road"
+   ],
+   "gives": [
+    "fire_out:house_b"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for FIRE_B",
+   "start": 27,
+   "end": 33,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "AMB_A",
+   "department": "fire_rescue",
+   "unit": "ambulance_1",
+   "zone": "house_a",
+   "action": "Take casualties from house A to hospital",
+   "needs": [
+    "people_out:house_a",
+    "passable:ambulance_route"
+   ],
+   "gives": [
+    "moved:house_a"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for AMB_A",
+   "start": 31,
+   "end": 34,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "RES_B",
+   "department": "fire_rescue",
+   "unit": "rescue_1",
+   "zone": "house_b",
+   "action": "Bring people out of house B",
+   "needs": [
+    "fire_out:house_b"
+   ],
+   "gives": [
+    "people_out:house_b"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for RES_B",
+   "start": 33,
+   "end": 37,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  },
+  {
+   "option_id": "AMB_B",
+   "department": "fire_rescue",
+   "unit": "ambulance_2",
+   "zone": "house_b",
+   "action": "Take casualties from house B to hospital",
+   "needs": [
+    "people_out:house_b",
+    "passable:ambulance_route"
+   ],
+   "gives": [
+    "moved:house_b"
+   ],
+   "cuts": [],
+   "reason": "Sample reason for AMB_B",
+   "start": 37,
+   "end": 40,
+   "route": [
+    "road_9",
+    "road_10"
+   ]
+  }
+ ],
+ "last_person_out": 37,
+ "worst_zone": "house_b",
+ "worst_wait": 37,
+ "problems": []
+}

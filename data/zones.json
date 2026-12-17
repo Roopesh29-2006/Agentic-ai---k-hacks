@@ -1,0 +1,30 @@
+[
+ {
+  "id": "house_a",
+  "name": "House A"
+ },
+ {
+  "id": "house_b",
+  "name": "House B"
+ },
+ {
+  "id": "junction_1",
+  "name": "River Road junction"
+ },
+ {
+  "id": "access_road",
+  "name": "Access road"
+ },
+ {
+  "id": "section_1",
+  "name": "Power section 1"
+ },
+ {
+  "id": "feeder_1",
+  "name": "Power feeder 1"
+ },
+ {
+  "id": "hospital_1",
+  "name": "River Hospital (made up)"
+ }
+]

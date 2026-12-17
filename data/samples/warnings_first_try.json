@@ -1,0 +1,28 @@
+[
+ {
+  "option_id": "EB_WHOLE",
+  "chain": [
+   "feeder_1",
+   "hospital_1",
+   "ventilators"
+  ],
+  "hurts": "hospital_1",
+  "fix_need": "backup_confirmed:hospital_1",
+  "no_data": false,
+  "text": "This cut also powers down River Hospital. Is its backup confirmed?"
+ },
+ {
+  "option_id": "EB_WHOLE",
+  "chain": [
+   "feeder_1",
+   "section_1",
+   "signals_1",
+   "junction_1",
+   "ambulance_route"
+  ],
+  "hurts": "ambulance_route",
+  "fix_need": "manned:junction_1",
+  "no_data": false,
+  "text": "This cut darkens the signals on the ambulance route."
+ }
+]

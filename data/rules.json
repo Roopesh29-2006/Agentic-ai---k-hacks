@@ -1,0 +1,37 @@
+[
+ {
+  "id": 1,
+  "hard": true,
+  "text": "EB and a second source confirm the zone is dead before anyone enters it or sprays water"
+ },
+ {
+  "id": 2,
+  "hard": true,
+  "text": "Never cut a hospital's power unless its backup is confirmed"
+ },
+ {
+  "id": 3,
+  "hard": true,
+  "text": "No route goes through a fire, flood or live-power zone"
+ },
+ {
+  "id": 4,
+  "hard": true,
+  "text": "Ambulances use only a confirmed passable route"
+ },
+ {
+  "id": 5,
+  "hard": true,
+  "text": "Fire is out before rescue enters the building"
+ },
+ {
+  "id": 6,
+  "hard": false,
+  "text": "Police clear the access route before heavy vehicles use it"
+ },
+ {
+  "id": 7,
+  "hard": false,
+  "text": "Police reach a junction before its signals lose power"
+ }
+]

@@ -1,0 +1,7 @@
+[
+ {
+  "kind": "remove_unit",
+  "target": "police_1",
+  "note": "Police team 1 is not available"
+ }
+]

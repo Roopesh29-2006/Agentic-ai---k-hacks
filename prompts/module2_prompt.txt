@@ -1,0 +1,26 @@
+We have about 15 hours to build a hackathon project: a control room tool for city emergencies. Four department agents propose actions, a planner orders them safely, and a named operator approves. I'm building MODULE 2: CITY. Two teammates are building the other two.
+
+Module 2 is the city itself: real roads, travel times, and what breaks when something is switched off. Build these functions:
+1. travel_times(closed_roads, dark_junctions) -> list[TravelTime]. Minutes from every unit's waiting point to every zone in SUMO, with closed roads shut. minutes is None if it can't get there.
+2. find_cascades(proposals) -> list[CascadeWarning]. Plain code. For each thing a proposal cuts, follow data/links.json to everything downstream. Warn about hospitals and the ambulance route. If an item has no links, return a warning with no_data=True, never silence.
+3. confirm_run(plan, closed_roads) -> list[Arrival]. Play the finished plan once in SUMO and compare planned with simulated travel minutes.
+4. run_baseline(facts, times) -> Plan. The same incident with departments alone: same units, roads and travel times, the default option for each, and nobody waits for anyone else.
+5. score(plan, facts) -> Scores. Count people entering a live, burning or flooded zone, when the last person is out, and the longest wait. Use the same code for our plan and the baseline.
+
+Set up the map first: one small area of Chennai by the Adyar river, 1 to 2 km across, downloaded once and saved in data/ so it works with no internet. Keep the ids in data/roads.json and fill in each road's real name and SUMO edges. Every unit must still reach every zone it needs with road_1 to road_8 closed.
+
+Two things we already tested:
+- Switching signals off in SUMO does NOT cause a jam; cars often get faster. So when a junction goes dark, limit its approach roads to about 1.5 m/s, and restore them while a step that gives manned:junction_1 is in place. This is our assumption, so put it in one named constant. Use it in the baseline too.
+- Starting SUMO twice in one program fails. Run SUMO in a separate process that takes JSON in and gives JSON out.
+
+Finished when: the check passes with every Module 2 function "real"; it works with the Wi-Fi off; cutting feeder_1 warns about both the hospital and the ambulance route; and a dark junction is clearly slower than the same junction with police there.
+
+Rules:
+- Read README.md and everything in shared/ and data/ first. The shapes in shared/shapes.py are frozen. If something there seems wrong, stop and tell me; don't change it.
+- Edit only module2_city/ and these data files: data/links.json, data/roads.json, data/zones.json, and the map files you add to data/.
+- Put every function I listed in module2_city/api.py with exactly those names and inputs.
+- Call other modules only through shared.connect. It gives me sample answers until the real ones are merged.
+- Never hide a failure. If a safe fallback is used, say so in the result.
+- Git commits must not mention Claude or any AI co-author.
+
+Start by telling me, in simple words, what you'll build, in what order, and any decision you need from me. Wait for my OK before writing code. Then build one function at a time, and after each one run: python -m shared.check 2

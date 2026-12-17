@@ -1,0 +1,68 @@
+[
+ {
+  "option_id": "POL_CLEAR",
+  "unit": "police_2",
+  "planned": 3,
+  "simulated": 3.5
+ },
+ {
+  "option_id": "POL_HOLD",
+  "unit": "police_1",
+  "planned": 4,
+  "simulated": 4.5
+ },
+ {
+  "option_id": "FLD_DETOUR",
+  "unit": "pump_1",
+  "planned": 5,
+  "simulated": 5.5
+ },
+ {
+  "option_id": "EB_SECTION",
+  "unit": "eb_crew",
+  "planned": 8,
+  "simulated": 8.5
+ },
+ {
+  "option_id": "EB_TEST",
+  "unit": "eb_tester",
+  "planned": 6,
+  "simulated": 6.5
+ },
+ {
+  "option_id": "FIRE_A",
+  "unit": "engine_1",
+  "planned": 7,
+  "simulated": 7.5
+ },
+ {
+  "option_id": "RES_A",
+  "unit": "rescue_1",
+  "planned": 7,
+  "simulated": 7.5
+ },
+ {
+  "option_id": "FIRE_B",
+  "unit": "engine_1",
+  "planned": 7,
+  "simulated": 7.5
+ },
+ {
+  "option_id": "AMB_A",
+  "unit": "ambulance_1",
+  "planned": 9,
+  "simulated": 9.5
+ },
+ {
+  "option_id": "RES_B",
+  "unit": "rescue_1",
+  "planned": 7,
+  "simulated": 7.5
+ },
+ {
+  "option_id": "AMB_B",
+  "unit": "ambulance_2",
+  "planned": 10,
+  "simulated": 10.5
+ }
+]

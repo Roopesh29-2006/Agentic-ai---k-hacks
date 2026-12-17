@@ -1,0 +1,26 @@
+[
+ {
+  "from": "feeder_1",
+  "to": "section_1"
+ },
+ {
+  "from": "feeder_1",
+  "to": "hospital_1"
+ },
+ {
+  "from": "hospital_1",
+  "to": "ventilators"
+ },
+ {
+  "from": "section_1",
+  "to": "signals_1"
+ },
+ {
+  "from": "signals_1",
+  "to": "junction_1"
+ },
+ {
+  "from": "junction_1",
+  "to": "ambulance_route"
+ }
+]

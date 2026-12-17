@@ -1,0 +1,32 @@
+[
+ {
+  "judge": "safety",
+  "result": "pass",
+  "option_id": null,
+  "reason": "Nobody enters a live, burning or flooded zone."
+ },
+ {
+  "judge": "feasibility",
+  "result": "pass",
+  "option_id": null,
+  "reason": "Every unit exists and arrives in time."
+ },
+ {
+  "judge": "fairness",
+  "result": "pass",
+  "option_id": null,
+  "reason": "House B waits longest."
+ },
+ {
+  "judge": "data_trust",
+  "result": "warn",
+  "option_id": null,
+  "reason": "Number injured comes from one caller only."
+ },
+ {
+  "judge": "side_effects",
+  "result": "pass",
+  "option_id": null,
+  "reason": "The dark junction has police before the cut."
+ }
+]

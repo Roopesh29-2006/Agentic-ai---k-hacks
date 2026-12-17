@@ -1,0 +1,11 @@
+{
+ "name": "River Road demo area",
+ "places": [
+  "River Road"
+ ],
+ "incident_types": [
+  "fire with flooding",
+  "fire"
+ ],
+ "refuse_text": "This demo covers fires in the River Road area only."
+}

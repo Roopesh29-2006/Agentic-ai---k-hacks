@@ -1,0 +1,15 @@
+[
+ {
+  "option_id": "EB_SECTION",
+  "chain": [
+   "section_1",
+   "signals_1",
+   "junction_1",
+   "ambulance_route"
+  ],
+  "hurts": "ambulance_route",
+  "fix_need": "manned:junction_1",
+  "no_data": false,
+  "text": "This cut darkens the signals on the ambulance route."
+ }
+]

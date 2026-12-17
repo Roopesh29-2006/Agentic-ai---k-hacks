@@ -1,0 +1,101 @@
+[
+ {
+  "name": "supported",
+  "value": "yes",
+  "source": "area check",
+  "second_source": null,
+  "time": "21:00",
+  "label": "High",
+  "estimated": false
+ },
+ {
+  "name": "incident_type",
+  "value": "fire with flooding",
+  "source": "caller",
+  "second_source": "second caller",
+  "time": "21:00",
+  "label": "High",
+  "estimated": false
+ },
+ {
+  "name": "place",
+  "value": "houses near River Road",
+  "source": "caller",
+  "second_source": "second caller",
+  "time": "21:00",
+  "label": "High",
+  "estimated": false
+ },
+ {
+  "name": "people_inside",
+  "value": "yes",
+  "source": "caller",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Medium",
+  "estimated": false
+ },
+ {
+  "name": "injured",
+  "value": 7,
+  "source": "caller",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Medium",
+  "estimated": false
+ },
+ {
+  "name": "power_line",
+  "value": "live",
+  "source": "caller",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Medium",
+  "estimated": false
+ },
+ {
+  "name": "hospital_on_line",
+  "value": "yes",
+  "source": "form",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Medium",
+  "estimated": false
+ },
+ {
+  "name": "hospital_backup",
+  "value": "unknown",
+  "source": "question",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Low",
+  "estimated": false
+ },
+ {
+  "name": "water_depth",
+  "value": "knee",
+  "source": "caller",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Medium",
+  "estimated": false
+ },
+ {
+  "name": "closed_roads",
+  "value": [
+   "road_1",
+   "road_2",
+   "road_3",
+   "road_4",
+   "road_5",
+   "road_6",
+   "road_7",
+   "road_8"
+  ],
+  "source": "form",
+  "second_source": null,
+  "time": "21:00",
+  "label": "Medium",
+  "estimated": false
+ }
+]

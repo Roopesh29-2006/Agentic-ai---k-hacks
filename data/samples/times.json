@@ -1,0 +1,524 @@
+[
+ {
+  "unit": "police_1",
+  "zone": "house_a",
+  "minutes": 4,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_1",
+  "zone": "house_b",
+  "minutes": 4,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_1",
+  "zone": "junction_1",
+  "minutes": 4,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_1",
+  "zone": "access_road",
+  "minutes": 4,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_1",
+  "zone": "section_1",
+  "minutes": 4,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_1",
+  "zone": "feeder_1",
+  "minutes": 4,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_2",
+  "zone": "house_a",
+  "minutes": 3,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_2",
+  "zone": "house_b",
+  "minutes": 3,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_2",
+  "zone": "junction_1",
+  "minutes": 3,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_2",
+  "zone": "access_road",
+  "minutes": 3,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_2",
+  "zone": "section_1",
+  "minutes": 3,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "police_2",
+  "zone": "feeder_1",
+  "minutes": 3,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_control",
+  "zone": "house_a",
+  "minutes": 0,
+  "route": []
+ },
+ {
+  "unit": "eb_control",
+  "zone": "house_b",
+  "minutes": 0,
+  "route": []
+ },
+ {
+  "unit": "eb_control",
+  "zone": "junction_1",
+  "minutes": 0,
+  "route": []
+ },
+ {
+  "unit": "eb_control",
+  "zone": "access_road",
+  "minutes": 0,
+  "route": []
+ },
+ {
+  "unit": "eb_control",
+  "zone": "section_1",
+  "minutes": 0,
+  "route": []
+ },
+ {
+  "unit": "eb_control",
+  "zone": "feeder_1",
+  "minutes": 0,
+  "route": []
+ },
+ {
+  "unit": "eb_crew",
+  "zone": "house_a",
+  "minutes": 8,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_crew",
+  "zone": "house_b",
+  "minutes": 8,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_crew",
+  "zone": "junction_1",
+  "minutes": 8,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_crew",
+  "zone": "access_road",
+  "minutes": 8,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_crew",
+  "zone": "section_1",
+  "minutes": 8,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_crew",
+  "zone": "feeder_1",
+  "minutes": 8,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_tester",
+  "zone": "house_a",
+  "minutes": 6,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_tester",
+  "zone": "house_b",
+  "minutes": 6,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_tester",
+  "zone": "junction_1",
+  "minutes": 6,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_tester",
+  "zone": "access_road",
+  "minutes": 6,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_tester",
+  "zone": "section_1",
+  "minutes": 6,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "eb_tester",
+  "zone": "feeder_1",
+  "minutes": 6,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "engine_1",
+  "zone": "house_a",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "engine_1",
+  "zone": "house_b",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "engine_1",
+  "zone": "junction_1",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "engine_1",
+  "zone": "access_road",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "engine_1",
+  "zone": "section_1",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "engine_1",
+  "zone": "feeder_1",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "rescue_1",
+  "zone": "house_a",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "rescue_1",
+  "zone": "house_b",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "rescue_1",
+  "zone": "junction_1",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "rescue_1",
+  "zone": "access_road",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "rescue_1",
+  "zone": "section_1",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "rescue_1",
+  "zone": "feeder_1",
+  "minutes": 7,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_1",
+  "zone": "house_a",
+  "minutes": 9,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_1",
+  "zone": "house_b",
+  "minutes": 9,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_1",
+  "zone": "junction_1",
+  "minutes": 9,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_1",
+  "zone": "access_road",
+  "minutes": 9,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_1",
+  "zone": "section_1",
+  "minutes": 9,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_1",
+  "zone": "feeder_1",
+  "minutes": 9,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_2",
+  "zone": "house_a",
+  "minutes": 10,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_2",
+  "zone": "house_b",
+  "minutes": 10,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_2",
+  "zone": "junction_1",
+  "minutes": 10,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_2",
+  "zone": "access_road",
+  "minutes": 10,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_2",
+  "zone": "section_1",
+  "minutes": 10,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "ambulance_2",
+  "zone": "feeder_1",
+  "minutes": 10,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "pump_1",
+  "zone": "house_a",
+  "minutes": 5,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "pump_1",
+  "zone": "house_b",
+  "minutes": 5,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "pump_1",
+  "zone": "junction_1",
+  "minutes": 5,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "pump_1",
+  "zone": "access_road",
+  "minutes": 5,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "pump_1",
+  "zone": "section_1",
+  "minutes": 5,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ },
+ {
+  "unit": "pump_1",
+  "zone": "feeder_1",
+  "minutes": 5,
+  "route": [
+   "road_9",
+   "road_10"
+  ]
+ }
+]

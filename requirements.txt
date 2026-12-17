@@ -1,0 +1,8 @@
+pydantic>=2
+ortools
+eclipse-sumo
+traci
+sumolib
+osmnx
+streamlit
+langgraph

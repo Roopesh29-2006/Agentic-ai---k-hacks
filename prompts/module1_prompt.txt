@@ -1,0 +1,22 @@
+We have about 15 hours to build a hackathon project: a control room tool for city emergencies. Four department agents (police, electricity board, fire and rescue, flood) propose actions, a planner orders them safely, and a named operator approves. I'm building MODULE 1: THINK. Two teammates are building the other two.
+
+Module 1 understands the report, proposes actions and judges the plan. Build these functions:
+1. read_report(text, facts) -> list[Fact]. AI turns a messy call into facts. Keep facts already known. Never guess: anything missing is left out. Use the values listed in FACT_NAMES. Also set the fact "supported" with a plain check against data/area.json: "no" when the incident or place is outside the demo.
+2. next_question(facts) -> Question or None. Plain code, no AI. Ask the most dangerous missing fact first: place, people_inside, power_line, water_depth, hospital_on_line, hospital_backup (only if a hospital is on the line), closed_roads, injured.
+3. propose(facts, times, warnings, rejected, changes) -> list[Proposal]. Four AI agents run in parallel, one per department. Each sees only its own options from data/options.json, picks option ids, one unit from that option's units list, and gives a short reason. Never use a removed or reserved unit. If no unit is left for an option, leave it out. Where options share a "group", pick exactly one. Never pick a rejected option. If a warning has a fix_need, either add it to that proposal's needs or choose another option. If the fact hospital_backup is "confirmed", the hospital warning is already answered.
+4. judge(plan, facts, arrivals, warnings, changes) -> list[Verdict]. Plain code, no AI. One verdict from each of five judges. Safety and feasibility can block and must name the option to reject. Fairness, data_trust and side_effects only warn. Safety checks who is standing in a live, burning or flooded zone minute by minute; it must not just re-read the rules. EB crew working on the line, and fire crews fighting the fire, are the only exceptions.
+5. read_change(text, facts) -> list[Change]. AI turns "police team 1 is not available" into a Change.
+
+The AI may only choose from given option ids, never invent one. If an AI call is slow or returns broken output twice, use the first allowed option in each group and say so in the reason. Everything must also run with no API key, using that fallback. Read the key from .env and never print it. Ask me which AI service we have a key for.
+
+Finished when: the check passes with every Module 1 function "real"; with no API key the first try picks EB_WHOLE (don't force this choice on the real AI); after EB_WHOLE is rejected the EB agent returns EB_SECTION with manned:junction_1 in its needs; and judge() blocks all 10 unsafe plans you write as tests and passes 10 safe ones.
+
+Rules:
+- Read README.md and everything in shared/ and data/ first. The shapes in shared/shapes.py are frozen. If something there seems wrong, stop and tell me; don't change it.
+- Edit only module1_think/ and these data files: data/options.json, data/rules.json, data/area.json.
+- Put every function I listed in module1_think/api.py with exactly those names and inputs.
+- Call other modules only through shared.connect. It gives me sample answers until the real ones are merged.
+- Never hide a failure. If a safe fallback is used, say so in the result.
+- Git commits must not mention Claude or any AI co-author.
+
+Start by telling me, in simple words, what you'll build, in what order, and any decision you need from me. Wait for my OK before writing code. Then build one function at a time, and after each one run: python -m shared.check 1

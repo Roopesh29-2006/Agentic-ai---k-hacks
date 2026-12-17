@@ -1,0 +1,27 @@
+We have about 15 hours to build a hackathon project: a control room tool for city emergencies. Four department agents propose actions, a planner orders them safely, and a named operator approves. I'm building MODULE 3: PLAN AND SHOW. Two teammates are building the other two.
+
+Module 3 finds the safe order, runs the whole loop, and is the screen people use. Build these:
+1. make_plan(proposals, times, changes) -> Plan. Plain code with OR-Tools. Nothing starts before all its needs are true. One unit does one job at a time, plus 2 minutes to move between zones. Obey changes such as remove_unit and reserve_unit. Goal: the last person out as early as possible, then the least waiting. If a need can never be met, or the order loops, return status "no_safe_plan" and name the steps involved in problems.
+2. run_pipeline(facts, changes, operator) -> dict with plan, verdicts, warnings, arrivals, tries. Steps: travel_times, propose, find_cascades, make_plan, confirm_run, judge. If a judge blocks, add that option to the rejected list and go round again with the warnings, 3 tries at most. After that, tell units to hold at their waiting points. Plain Python loop. Apply changes first: close_road adds to closed_roads, doubt_fact sets that fact to "unknown" with a Low label, dark_junction goes to travel_times. If the fact "supported" is "no", don't plan; show refuse_text from data/area.json.
+3. A decision log in SQLite: add rows and read them, and make the database itself refuse edits and deletes.
+4. module3_plan/app.py, a Streamlit screen:
+   - Main area: a prompt box for the report, then one rapid question at a time from next_question, with tap answers including "Don't know".
+   - Sidebar: four quick forms (Police, EB, Fire and Rescue, Flood). The forms and the prompt box share ONE list of facts in session state. Place is picked from data/area.json and blocked roads by name.
+   - "Make the plan" works once incident type and place are known.
+   - Then: the timeline, warnings, each judge's verdict, the blocked first try and what changed, Approve with the operator's name, a box to ask for a change, and a record view that traces a decision back to its facts.
+   - Our plan beside departments alone, using run_baseline and score.
+   - A notice whenever a fallback answer was used, a badge for anything still FAKE (shared.connect.status()), and a Replay button, clearly labelled, that plays a saved run.
+
+Build the forms before the prompt box, because they work without AI. Use plain words on screen: no "agent", "SUMO" or "solver".
+
+Finished when: the check passes with every Module 3 function "real"; I can go from an empty screen to an approved plan using only the sidebar; a loop in the needs gives a clear message, not a crash; and editing a log row fails.
+
+Rules:
+- Read README.md and everything in shared/ and data/ first. The shapes in shared/shapes.py are frozen. If something there seems wrong, stop and tell me; don't change it.
+- Edit only module3_plan/ and these data files: data/units.json, data/replay.json.
+- Put every function I listed in module3_plan/api.py with exactly those names and inputs.
+- Call other modules only through shared.connect. It gives me sample answers until the real ones are merged.
+- Never hide a failure. If a safe fallback is used, say so in the result.
+- Git commits must not mention Claude or any AI co-author.
+
+Start by telling me, in simple words, what you'll build, in what order, and any decision you need from me. Wait for my OK before writing code. Then build one function at a time, and after each one run: python -m shared.check 3
