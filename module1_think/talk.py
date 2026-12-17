@@ -98,6 +98,7 @@ class Talk:
         self.avail = A.available_gives(times, rejected, changes, facts)
         self.backup = {d: A.fallback_picks(v, "backup rule") for d, v in self.views.items() if v["options"]}
         self.plan_cache, self.planner_note = {}, None
+        self.saved = set()                               # departments that got a saved answer (no model asked)
 
     # --- budget ---
     def take(self, keep=0):
@@ -107,11 +108,13 @@ class Talk:
             self.calls += 1
             return True
 
-    def ask(self, system, user, schema, check=None):
+    def ask(self, system, user, schema, check=None, dept=None):
         answer, note = ai.ask_json(system, user, schema, check=check)
-        if answer is not None and (note.startswith("same inputs") or note.startswith("saved answer")):
+        if answer is not None and note.startswith("saved answer"):
             with self.lock:
                 self.reused += 1
+                if dept:
+                    self.saved.add(dept)
         return answer, note
 
     # --- log ---
@@ -361,7 +364,7 @@ def round1(t, dept):
         return A.fallback_picks(view, "no AI calls left"), [], None, "no AI calls left"
     user = json.dumps({**view, "lookups_allowed": t.lookup_keys(dept), "others_can_give": t.others_can_give(dept)},
                       sort_keys=True)
-    answer, note = t.ask(A.SYSTEM.format(dept=dept) + R1, user, r1_schema(t, dept, view), check=A.make_check(view))
+    answer, note = t.ask(A.SYSTEM.format(dept=dept) + R1, user, r1_schema(t, dept, view), check=A.make_check(view), dept=dept)
     if answer is None:
         A.LAST_RUN[dept] = f"fallback ({note})"
         A.log.warning("%s agent fell back: %s", dept, note)
@@ -424,7 +427,7 @@ def round2(t, asker, req, ai_ok):
     def check(a):
         if a.get("answer") not in ("yes", "no", "counter") or not isinstance(a.get("minute"), int):
             raise ValueError("bad answer")
-    a, note = t.ask(R2.format(dept=DEPT_NAMES[dept]), user, sch, check=check)
+    a, note = t.ask(R2.format(dept=DEPT_NAMES[dept]), user, sch, check=check, dept=dept)
     if a is None:
         return None, f"AI not used: {note}"
     return a, ""
@@ -439,7 +442,7 @@ def round3(t, dept, looks, answer):
     user = json.dumps({**view, "your_draft": [{"option_id": p["option_id"], "unit": p["unit"]}
                                               for p in t.drafts[dept]],
                        "lookup_results": looks, "answer_to_your_request": answer}, sort_keys=True)
-    a, note = t.ask(A.SYSTEM.format(dept=dept) + R3, user, A.schema(view), check=A.make_check(view))
+    a, note = t.ask(A.SYSTEM.format(dept=dept) + R3, user, A.schema(view), check=A.make_check(view), dept=dept)
     return (A.picks_list(a), note) if a is not None else (None, note)
 
 
@@ -550,5 +553,5 @@ def converse(facts, times, warnings, rejected, changes, pool):
             t.say(3, DEPT_NAMES[d], "everyone", "decision",
                   pick_text(view, p, "Final (same as draft): " if same else "Final (changed): "),
                   A.reason_is_true(p["main_reason"], view, p["option_id"], p["unit"]), True)
-    stats = {"ai_calls": t.calls, "reused": t.reused, "seconds": round(time.monotonic() - start, 1)}
+    stats = {"ai_calls": t.calls, "reused": t.reused, "saved": sorted(t.saved), "seconds": round(time.monotonic() - start, 1)}
     return t, stats

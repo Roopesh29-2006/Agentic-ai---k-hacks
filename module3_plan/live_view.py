@@ -26,6 +26,7 @@ CSS = """<style>
 .lv-more{font-size:12.5px;color:#6b7280;margin-top:8px;border-top:1px solid #f1f2f4;padding-top:6px}
 .lv-t{font-size:11.5px;font-weight:600;border-radius:99px;padding:2px 9px;white-space:nowrap}
 .lv-ai{background:#e0e7ff;color:#3730a3}.lv-fb{background:#fef3c7;color:#92400e}
+.lv-saved{background:#f1f5f9;color:#475569;border:1px dashed #94a3b8}.lv-tags{display:flex;gap:6px;align-items:center}
 .lv-pass{background:#dcfce7;color:#166534}.lv-warn{background:#fef3c7;color:#92400e}.lv-block{background:#fee2e2;color:#991b1b}
 .lv-no{border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:12px 16px;color:#7f1d1d;font-size:15px;margin:8px 0}
 .lv-yes{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:12px 16px;color:#14532d;font-size:15px;margin:8px 0}
@@ -129,6 +130,9 @@ def agents(h, units):
         real = [p for p in ps if len(groups.get(group_of.get(p.option_id), [])) > 1]
         rest = [p for p in ps if p not in real]
         tag = ("No job", "lv-fb") if not ps else ("AI", "lv-ai") if all(map(by_ai, ps)) else ("Backup rule", "lv-fb")
+        saved = ('<span class="lv-t lv-saved" title="This answer was reused from data/ai_cache.json: '
+                 'the same question was asked before, so no model was called.">saved answer</span>'
+                 if ps and d in h.get("saved", []) else "")
         body = ""
         for p in real or ps[:1]:
             n = len(groups.get(group_of.get(p.option_id), []))
@@ -140,7 +144,7 @@ def agents(h, units):
         others = rest if real else rest[1:]
         if others:
             body += '<div class="lv-more">Also: ' + e("; ".join(f"{p.action} ({units.get(p.unit, p.unit)})" for p in others)) + "</div>"
-        cards.append(f'<div class="lv-a" style="--c:{COLOR[d]}"><h5>{name}<span class="lv-t {tag[1]}">{tag[0]}</span></h5>'
+        cards.append(f'<div class="lv-a" style="--c:{COLOR[d]}"><h5>{name}<span class="lv-tags">{saved}<span class="lv-t {tag[1]}">{tag[0]}</span></span></h5>'
                      f'{body or "<div class=lv-why>Nothing this department can do right now.</div>"}</div>')
     st.markdown(f'<div class="lv-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
 

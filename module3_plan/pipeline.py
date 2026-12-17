@@ -110,6 +110,15 @@ def _agent_talk() -> list[dict]:
         return []
 
 
+def _saved_answers() -> list[str]:
+    """Departments whose AI answer in the latest propose() came from data/ai_cache.json, not a model."""
+    try:
+        from module1_think import agents
+        return list(agents.LAST_STATS.get("saved", []))
+    except Exception:
+        return []
+
+
 def _map_run():
     """The routes of the latest traffic run, kept with its plan so the map never shows another plan's drive."""
     try:
@@ -137,7 +146,7 @@ def _search(call, facts, closed, dark, changes, log, fact_names, rejected, tries
                  if t.minutes is not None and (t.unit, t.zone) in slower else t
                  for t in call("travel_times", closed, dark)]
         proposals = call("propose", facts, times, warnings, list(rejected), changes)
-        talk = _agent_talk()
+        talk, saved = _agent_talk(), _saved_answers()
         warnings = call("find_cascades", proposals)
         proposals, fix_notes = _add_fix_needs(proposals, warnings)
         plan = call("make_plan", proposals, times, changes)
@@ -153,7 +162,7 @@ def _search(call, facts, closed, dark, changes, log, fact_names, rejected, tries
         result.update(plan=plan, verdicts=verdicts, warnings=warnings, arrivals=arrivals)
         result["history"].append({"try": attempt, "proposals": proposals, "warnings": warnings, "plan": plan,
                                   "arrivals": arrivals, "verdicts": verdicts, "rejected_before": list(rejected),
-                                  "fix_notes": fix_notes, "talk": talk})
+                                  "fix_notes": fix_notes, "talk": talk, "saved": saved})
         tag = f"{label}try {attempt}"
         for p in proposals:
             log.append(LogRow(time=_now(), who=p.department, step=f"{tag}: propose", decision=p.option_id,
@@ -261,7 +270,7 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
     result = {"status": "", "plan": Plan(status="no_safe_plan"), "verdicts": [], "warnings": [], "arrivals": [],
               "tries": 0, "history": [], "rejected": [], "hold": [], "notices": call.notices, "samples_used": [],
               "facts": facts, "closed_roads": closed, "dark_junctions": dark, "operator": operator, "log": log,
-              "message": "", "incident": kind}
+              "message": "", "incident": kind, "changes": list(changes), "fact_names": fact_names}
 
     supported = next((f.value for f in facts if f.name == "supported"), "unknown")
     if supported == "no":
@@ -276,9 +285,8 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
     found = _search(call, facts, closed, dark, changes, log, fact_names, [], MAX_TRIES)
     result.update({k: v for k, v in found.items() if k != "rejected"})
     rejected = found["rejected"]
-    if found["status"] == "ok":
-        second = _second_plan(call, facts, closed, dark, changes, log, fact_names, found)
-        result["options"] = [_summary(found, 1, None)] + ([second] if second else [])
+    if found["status"] == "ok":                 # a second plan is only made when asked: see another_plan()
+        result["options"] = [_summary(found, 1, None)]
         result["chosen"] = 0
     if result["status"] == "hold":
         log.append(LogRow(time=_now(), who="planner", step="hold", decision="all units hold",
@@ -290,9 +298,29 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
     return result
 
 
+def another_plan(result: dict):
+    """Asks the agents for a second safe plan that does one job a different way (the "Show another plan" button).
+    Adds it to result["options"] and its steps to result["log"]. Returns the new option, or None if there is none."""
+    if result.get("status") != "ok" or not result.get("options"):
+        return None
+    call = Caller()
+    from .incident import activate
+    activate(result["facts"])
+    first = {"plan": result["options"][0]["plan"], "rejected": list(result.get("rejected") or [])}
+    second = _second_plan(call, result["facts"], result.get("closed_roads") or [], result.get("dark_junctions") or [],
+                          list(result.get("changes") or []), result["log"], result.get("fact_names") or [], first)
+    result["another_asked"] = True
+    result["notices"] = list(dict.fromkeys(list(result.get("notices") or []) + call.notices))
+    if call.samples_used:
+        result["samples_used"] = sorted(set(result.get("samples_used") or []) | call.samples_used)
+    if second:
+        result["options"].append(second)
+    return second
+
+
 # ---- saving a run (for Replay) ----
 _SHAPES = {"plan": Plan, "verdicts": Verdict, "warnings": CascadeWarning, "arrivals": Arrival, "facts": Fact,
-           "log": LogRow, "proposals": Proposal}
+           "log": LogRow, "proposals": Proposal, "changes": Change}
 
 
 def _dump(x):

@@ -281,13 +281,13 @@ class GroupC_NamedRoads(unittest.TestCase):
         self.assertEqual(self.roads("Roads 3, 4 and 5 are closed"), ["road_3", "road_4", "road_5"])
 
     def test_by_name_from_roads_json(self):
-        named = reader.ROADS + [{"id": "road_7x", "name": "Lake View Road", "edges": []}]
+        named = reader.ROADS + [{"id": "road_7x", "name": "Moonlight Lane", "edges": []}]
         with mock.patch.object(reader, "ROADS", named), \
                 mock.patch.object(reader, "ROAD_IDS", [r["id"] for r in named]):
-            self.assertEqual(self.roads("Lake View Road is under water"), ["road_7x"])
+            self.assertEqual(self.roads("Moonlight Lane is under water"), ["road_7x"])
 
     def test_unknown_name_left_out(self):
-        self.assertIsNone(self.roads("Lake View Road is under water"))      # not in roads.json yet: asked later
+        self.assertIsNone(self.roads("Moonlight Lane is under water"))      # not in roads.json: asked later
 
     def test_count_without_names_left_out(self):
         self.assertIsNone(self.roads("Fire on River View Road, 8 roads blocked"))

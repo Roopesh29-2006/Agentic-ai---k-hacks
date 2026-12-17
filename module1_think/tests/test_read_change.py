@@ -110,7 +110,7 @@ class Part3NoAI(unittest.TestCase):
             c = read_change("Keep one ambulance back", [])
         self.assertEqual([(x.kind, x.target) for x in c], [("reserve_unit", "ambulance_2")])   # 10 min vs 9
         self.assertIn("slower by travel time: ambulance_2", c[0].note)
-        self.assertIn("ambulance_1 9 min", c[0].note)
+        self.assertRegex(c[0].note, r"ambulance_1 [\d.]+ min, ambulance_2 [\d.]+ min")   # minutes come from the city model
 
     def test_slower_follows_travel_times(self):
         from shared.shapes import TravelTime

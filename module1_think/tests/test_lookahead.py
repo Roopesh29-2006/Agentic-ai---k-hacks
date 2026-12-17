@@ -65,8 +65,13 @@ class Table(unittest.TestCase):
         self.assertTrue(any("no choice to make" in e["text"] for e in agents.LAST_TALK if e["from"] == "Flood team"))
 
     def test_fake_planner_is_said(self):
-        with mock.patch.object(ai, "_key", lambda: None):
-            propose(F, T, [], [], [])                           # no real planner in this folder
+        from shared import fakes
+
+        def sample_planner(*a):                                 # as if Module 3 were not merged in
+            connect.STATUS["make_plan"] = "FAKE"
+            return fakes.make_plan(*a)
+        with mock.patch.object(ai, "_key", lambda: None), with_planner(sample_planner):
+            propose(F, T, [], [], [])
         self.assertTrue(any("Last person out not shown" in e["text"] for e in agents.LAST_TALK))
 
     def test_planner_failure_is_said(self):

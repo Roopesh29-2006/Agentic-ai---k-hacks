@@ -1,5 +1,6 @@
 """python -m module1_think.demo_propose [--fresh]
-Four scenarios, then the first try five times. --fresh ignores saved answers and asks the AI again."""
+Four scenarios, then the first try five times. With AI_CACHE=on in .env, saved answers in data/ai_cache.json
+are replayed; --fresh (or AI_CACHE off) asks the AI again."""
 import time
 
 from shared.fakes import _load
@@ -16,17 +17,17 @@ SCENARIOS = [("1. First try", (F, T, [], [], [])),
              ("2. After EB_WHOLE rejected", (F, T, W1, ["EB_WHOLE"], [])),
              ("3. police_1 removed (after rejection)", (F, T, W1, ["EB_WHOLE"], NO_P1)),
              ("4. Hospital backup confirmed (first-try warnings)", (F_OK, T, W1, [], []))]
-PAUSE = 20 if ai.FRESH else 0          # stay under the free-tier per-minute limit
+LIVE = ai.FRESH or not ai.cache_on()
+PAUSE = 20 if LIVE else 0              # asking live: stay under the free-tier per-minute limit
 
 
 def run(args):
-    ai._cache.clear()
     props = {p.option_id: p for p in propose(*args)}
     return props, list(agents.LAST_PICKS), dict(agents.LAST_RUN)
 
 
 if __name__ == "__main__":
-    print(f"fresh={ai.FRESH}\n")
+    print(f"live AI calls={LIVE}\n")
     for title, args in SCENARIOS:
         props, picks, status = run(args)
         print(f"=== {title}")

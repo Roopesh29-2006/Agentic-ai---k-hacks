@@ -19,9 +19,7 @@ from module3_plan import live_view  # noqa: E402
 from module3_plan import log as dlog  # noqa: E402
 from module3_plan import report as rpt  # noqa: E402
 from module3_plan.api import run_pipeline  # noqa: E402
-from module1_think import ai as _ai  # noqa: E402  (local test copy: always ask the AI, never replay saved answers)
-_ai.FRESH = True
-from module3_plan.pipeline import PLAIN, Caller, compare_plans, load_json, load_result  # noqa: E402
+from module3_plan.pipeline import PLAIN, Caller, another_plan, compare_plans, load_json, load_result  # noqa: E402
 
 st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -827,6 +825,17 @@ def use_plan(i):
     ss.approved, ss["playing"], ss["line_minute"] = None, False, 0
 
 
+def ask_another_plan():
+    """Only when the operator asks: a second safe plan that does one job a different way."""
+    start = len(r["log"])
+    with st.spinner("Asking the agents for another plan…"):
+        second = another_plan(r)
+    if second and r.get("compare"):
+        second["score"] = Caller()("score", second["plan"], r["facts"]).model_dump()
+    dlog.add_rows(ss.run_id, r["log"][start:])
+    st.rerun()
+
+
 def plan_view():
     headline()
     plan, opts = r["plan"], r.get("options") or []
@@ -846,6 +855,13 @@ def plan_view():
                 st.button(f"Plan {o['n']} · minute {o['last_person_out']}", key=f"choose_{i}", on_click=use_plan, args=(i,),
                           type="primary" if i == chosen else "secondary")
             st.caption(("This plan: " if opts[chosen]["differs"] else f"Plan {opts[1 - chosen]['n']}: ") + "; ".join(diff))
+    elif len(opts) == 1 and not ss.approved and not r.get("replay"):
+        with st.container(horizontal=True, vertical_alignment="center", key="another"):
+            if r.get("another_asked"):
+                st.caption("The agents found no other safe plan.")
+            elif st.button("Show another plan", icon=":material/alt_route:", key="another_plan",
+                           help="Ask the agents for a second safe plan that does one job a different way"):
+                ask_another_plan()
     st.fragment(timeline, run_every=0.8 if ss.get("playing") else None)()
 
 
