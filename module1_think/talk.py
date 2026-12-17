@@ -129,19 +129,45 @@ class Talk:
                 return next((o for o in self.views[dept]["options"] if o["option_id"] == p["option_id"]), None)
         return None
 
-    def earliest(self, dept, option, unit):
-        """Minute this unit can have this option done, after any other draft job it has. None: it cannot."""
+    def earliest(self, dept, option, unit, seen=frozenset(), own_jobs=True):
+        """Minute this unit can have this option done: after its travel, after every need of the option is made
+        true by some draft job, and after any other draft job this unit has. None: it cannot."""
         row = next((u for u in option["available_units"] if u["unit"] == unit), None)
         if row is None or row["ready_at_minute"] is None:
             return None
-        busy = self.busy_job(dept, unit, option["option_id"])
-        if busy is None:
-            return row["ready_at_minute"]
-        if busy["option_id"] not in A.REMOTE_HOLD and any(g.startswith("manned:") for g in busy["gives"]):
-            return None                                  # it must stay where it holds
-        b_ready = next(u["ready_at_minute"] for u in busy["available_units"] if u["unit"] == unit)
-        gap = MOVE if busy["zone"] != option["zone"] else 0
-        return max(row["ready_at_minute"], b_ready + gap + option["work_minutes"])
+        seen = seen | {option["option_id"]}
+        start = row["ready_at_minute"] - option["work_minutes"]          # travel
+        for need in option["needs"]:
+            t = self.need_ready(need, seen)
+            if t is None:
+                return None
+            start = max(start, t)
+        busy = self.busy_job(dept, unit, option["option_id"]) if own_jobs else None
+        if busy is not None:
+            if busy["option_id"] not in A.REMOTE_HOLD and any(g.startswith("manned:") for g in busy["gives"]):
+                return None                              # it must stay where it holds
+            if busy["option_id"] in seen:
+                return None
+            b_done = self.earliest(dept, busy, unit, seen, own_jobs=False)   # the other job comes first
+            if b_done is None:
+                return None
+            start = max(start, b_done + (MOVE if busy["zone"] != option["zone"] else 0))
+        return start + option["work_minutes"]
+
+    def need_ready(self, cond, seen):
+        """Earliest minute some draft job makes this condition true. None if no draft job does."""
+        best = None
+        for d, picks in self.drafts.items():
+            for p in picks:
+                if p["option_id"] in seen:
+                    continue
+                o = next((x for x in self.views[d]["options"] if x["option_id"] == p["option_id"]), None)
+                if o is None or cond not in o["gives"]:
+                    continue
+                m = self.earliest(d, o, p["unit"], seen)
+                if m is not None and (best is None or m < best):
+                    best = m
+        return best
 
     def ways(self, dept, need):
         out = []

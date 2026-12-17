@@ -277,3 +277,31 @@ class AIOff(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PromiseCountsNeeds(unittest.TestCase):
+    def test_test_before_the_cut_is_a_false_promise(self):
+        # EB_WHOLE rejected: EB's draft is the section cut, crew ready at minute 14; the test can end at 17, not 9
+        def fire(view):
+            a = fastest(view)
+            a["request"] = {"to": "eb", "need": "power_confirmed:houses", "by_minute": 10, "why": "Engines wait."}
+            return a
+        s = Script(r1={"fire_rescue": fire},
+                   r2={"eb": {"answer": "counter", "option_id": "EB_TEST", "unit": "eb_tester", "minute": 9,
+                              "text": "Tester there at 9."}})
+        _, log = run(s, rejected=["EB_WHOLE"])
+        a = entries(log, kind="answer", **{"from": "EB"})[0]
+        self.assertIs(a["checked"], False)
+        self.assertIn("minute 17", a["text"])
+
+    def test_code_answer_uses_the_real_minute(self):
+        def fire(view):
+            a = fastest(view)
+            a["request"] = {"to": "eb", "need": "power_confirmed:houses", "by_minute": 10, "why": "Engines wait."}
+            return a
+        s = Script(r1={"fire_rescue": fire}, fail=[(1, "eb")])
+        _, log = run(s, rejected=["EB_WHOLE"])
+        a = entries(log, kind="answer", **{"from": "EB"})[0]
+        self.assertIn("Counter-offer", a["text"])
+        self.assertIn("by minute 17", a["text"])
+        self.assertTrue(a["checked"])
