@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from shared.shapes import Fact, Plan, PlanStep, Scores, TravelTime
 from .common import DATA, POLICE_HEAR_OF_DARK_MINUTES, load_json
-from .city import travel_times
+from .city import move_times, travel_times
 
 def houses(plan: Plan):
     """Places with people to rescue: every zone a step works on to get people out, put a fire
@@ -121,7 +121,7 @@ def _baseline(facts, times, police_react=True):
     if not isinstance(closed, list):
         closed = []
 
-    steps, gives_at, unit_free, problems = [], {}, defaultdict(int), []
+    steps, gives_at, unit_free, problems, unit_zone = [], {}, defaultdict(int), [], {}
     todo = list(first.values())
     # Steps that hold a junction wait for that junction to go dark (only when police_react).
     reactive = [o for o in todo if police_react and any(g.startswith("manned:") for g in o["gives"])]
@@ -140,8 +140,17 @@ def _baseline(facts, times, police_react=True):
                 todo.remove(o)
                 progressed = True
                 continue
-            leave = unit_free[unit]
-            arrive = leave + travel if leave == 0 else leave       # second job: unit is already nearby
+            leave, prev = unit_free[unit], unit_zone.get(unit)
+            if prev is None:
+                arrive = leave + travel
+            else:                                                  # second job: drive on from the last zone
+                hop = 0 if prev == o["zone"] else move_times(closed, []).get((prev, o["zone"]))
+                if hop is None:
+                    problems.append(f"{o['option_id']}: {unit} cannot drive from {prev} to {o['zone']}")
+                    todo.remove(o)
+                    progressed = True
+                    continue
+                arrive = leave + hop
             start = max([math.ceil(arrive)] + [gives_at[n] for n in own_needs])   # never earlier than arrival
             end = start + o["minutes"]
             steps.append(PlanStep(option_id=o["option_id"], department=o["department"], unit=unit,
@@ -151,7 +160,7 @@ def _baseline(facts, times, police_react=True):
                                   reason="Baseline: this department acts alone."))
             for gv in o["gives"]:
                 gives_at[gv] = min(gives_at.get(gv, 10**9), end)
-            unit_free[unit] = end
+            unit_free[unit], unit_zone[unit] = end, o["zone"]
             todo.remove(o)
             progressed = True
         if not progressed:
