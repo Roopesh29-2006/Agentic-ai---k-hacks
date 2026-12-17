@@ -411,8 +411,12 @@ def converse(facts, times, warnings, rejected, changes, pool):
             ok, why = (True if not by_ai else None), ""
             text = f"No. {ans['text']}"
         else:
+            late = ans["answer"] == "yes" and ans["minute"] > req["by_minute"]
+            if late:                                     # an honest "yes, but later" is a counter-offer
+                ans = {**ans, "answer": "counter"}
             ok, why = t.check_promise(to, req, ans)
-            word = "Yes" if ans["answer"] == "yes" else "Counter-offer"
+            word = "Yes" if ans["answer"] == "yes" else ("Counter-offer (said yes, but later than asked)" if late
+                                                         else "Counter-offer")
             text = (f"{word}: {unit_name(ans['unit'])} can give {say_need(req['need'])} by minute {ans['minute']}. "
                     f"{ans['text']}")
             if not ok:

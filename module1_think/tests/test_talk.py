@@ -114,7 +114,8 @@ class Promises(unittest.TestCase):
                         r3={"eb": eb_final("EB_SECTION")})
         p, log = run(script, rejected=["EB_WHOLE"])
         ans = entries(log, kind="answer", **{"from": "Police", "to": "EB"})
-        self.assertEqual(ans[0]["checked"], False)               # 12 > asked minute 7: a yes that is too late
+        self.assertIs(ans[0]["checked"], True)                   # 12 > asked minute 7: an honest late yes ...
+        self.assertIn("Counter-offer (said yes, but later than asked)", ans[0]["text"])   # ... is a counter-offer
         # the same promise as a counter-offer is true
         script.r2["police"] = {**script.r2["police"], "answer": "counter"}
         p, log = run(script, rejected=["EB_WHOLE"])
