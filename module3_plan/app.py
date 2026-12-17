@@ -1,4 +1,5 @@
 """Control room screen.   streamlit run module3_plan/app.py"""
+import html
 import json
 import sys
 import time
@@ -9,8 +10,6 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import html  # noqa: E402
-
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
@@ -20,96 +19,22 @@ from module3_plan import log as dlog  # noqa: E402
 from module3_plan.api import run_pipeline  # noqa: E402
 from module3_plan.pipeline import PLAIN, Caller, compare_plans, load_json, load_result  # noqa: E402
 
-st.set_page_config(page_title="City emergency control room", layout="wide")
-ACCENT = "#5b4bdb"
-
-st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-html, body, .stApp, .stMarkdown, button, input, textarea, [data-testid="stWidgetLabel"] {
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.block-container { padding-top: 2rem; padding-bottom: 4rem; max-width: 1200px; }
-h1 { font-weight: 700; letter-spacing: -0.02em; }
-h2, h3 { font-weight: 600; letter-spacing: -0.01em; margin-top: 1.4rem; }
-[data-testid="stCaptionContainer"] { color: #7a7a85; }
-
-/* sidebar */
-[data-testid="stSidebar"] { border-right: 1px solid rgba(128,128,128,.18); }
-[data-testid="stSidebar"] h2 { font-size: 1.05rem; text-transform: uppercase; letter-spacing: .06em; color: #7a7a85; }
-[data-testid="stSidebar"] h3 { font-size: 1rem; margin: 0 0 .4rem; padding-top: 0; }
-
-/* report box, forms, cards */
-[data-testid="stTextArea"] textarea { border-radius: 14px; font-size: 1rem; }
-[data-testid="stTextArea"] [data-baseweb="textarea"] { border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
-[data-testid="stForm"] { border: 1px solid rgba(128,128,128,.2); border-radius: 14px; padding: 1rem 1rem .6rem;
-  box-shadow: 0 1px 6px rgba(0,0,0,.05); margin-bottom: .8rem; }
-[data-testid="stTabs"] { border: 1px solid rgba(128,128,128,.2); border-radius: 16px; padding: .4rem 1.2rem 1.2rem;
-  box-shadow: 0 2px 12px rgba(0,0,0,.05); }
-[data-testid="stAlert"] > div { border-radius: 12px; }
-[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; border: 1px solid rgba(128,128,128,.15); }
-[data-testid="stExpander"] details { border-radius: 12px; }
-
-/* buttons */
-.stButton button, [data-testid="stFormSubmitButton"] button { border-radius: 999px; padding: .4rem 1.1rem;
-  font-weight: 500; border: 1px solid rgba(128,128,128,.3); transition: all .15s ease; }
-.stButton button:hover, [data-testid="stFormSubmitButton"] button:hover { border-color: ACCENT; color: ACCENT; }
-button[kind="primary"], [data-testid="stBaseButton-primary"] { background: ACCENT !important; border-color: ACCENT !important;
-  color: #fff !important; box-shadow: 0 2px 8px rgba(91,75,219,.25); }
-button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover { filter: brightness(1.08); color: #fff !important; }
-button:disabled, button[kind="primary"]:disabled { opacity: .45; box-shadow: none; }
-
-/* timeline step list */
-.steps { display: flex; flex-direction: column; gap: 6px; margin: .4rem 0 .8rem; }
-.step { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; padding: 10px 14px;
-  border: 1px solid rgba(128,128,128,.18); border-radius: 12px; }
-.step .when { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .92rem; padding-top: 1px; }
-.step .when small { display: block; font-weight: 400; color: #7a7a85; font-size: .78rem; }
-.step .what { font-weight: 500; }
-.step .meta { color: #7a7a85; font-size: .85rem; margin-top: 2px; }
-.step .dept { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; margin-right: 10px; }
-.step .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.step code { font-size: .78rem; }
-
-/* ---- report box (Gemini-style) ---- */
-.st-key-report_section { max-width: 800px; margin: 0 auto 1.5rem; }
-.rb-hero { text-align: center; margin: 2.2rem 0 1.4rem; }
-.rb-hero h2 { font-size: 2.4rem; font-weight: 300; letter-spacing: -0.02em; margin: 0; padding: 0; }
-.rb-hero p { color: #6b7280; font-size: .95rem; margin: .35rem 0 0; }
-.st-key-report_card { background: #fff; border: 1px solid #e5e7eb; border-radius: 24px; padding: 14px 14px 10px 18px;
-  box-shadow: 0 4px 20px rgba(17,24,39,.06); transition: border-color .15s ease, box-shadow .15s ease; gap: .25rem; }
-.st-key-report_card:focus-within { border-color: #4f46e5; box-shadow: 0 0 0 4px rgba(79,70,229,.12), 0 4px 20px rgba(17,24,39,.06); }
-.st-key-report_card [data-testid="stTextArea"] [data-baseweb="textarea"],
-.st-key-report_card [data-testid="stTextArea"] [data-baseweb="base-input"],
-.st-key-report_card [data-testid="stTextArea"] [data-baseweb="textarea"]:focus-within {
-  border: none !important; outline: none !important; box-shadow: none !important; background: #fff !important; border-radius: 0; }
-.st-key-report_card textarea { background: #fff !important; color: #111827; font-size: 16px; line-height: 1.5;
-  padding: 4px 2px; resize: none; caret-color: #4f46e5; }
-.st-key-report_card textarea::placeholder { color: #9ca3af; }
-.st-key-report_card [data-testid="InputInstructions"] { display: none; }
-.st-key-report_plus button { width: 38px; height: 38px; min-height: 38px; padding: 0; border-radius: 50%;
-  border: 1px solid #e5e7eb; background: #fff; color: #4b5563; }
-.st-key-report_plus button:hover { border-color: #4f46e5; color: #4f46e5; }
-.st-key-read_report button { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; border: none;
-  background: #4f46e5; color: #fff; opacity: 1; box-shadow: none; }
-.st-key-read_report button:hover { background: #4338ca; color: #fff; border: none; }
-.st-key-read_report button:disabled { background: #e5e7eb; color: #fff; opacity: 1; }
-.st-key-read_report button [data-testid="stMarkdownContainer"] { position: absolute; width: 1px; height: 1px;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.st-key-report_chips { margin-top: .9rem; gap: .5rem; }
-.st-key-report_chips button { border-radius: 999px; border: 1px solid #e5e7eb; background: #fff; color: #374151;
-  padding: .3rem .9rem; min-height: 0; font-size: .9rem; box-shadow: none; }
-.st-key-report_chips button:hover { border-color: #4f46e5; color: #4f46e5; }
-</style>""".replace("ACCENT", ACCENT), unsafe_allow_html=True)
+st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide")
+st.markdown("<style>" + (Path(__file__).parent / "style.css").read_text(encoding="utf-8") + "</style>",
+            unsafe_allow_html=True)
 
 AREA = load_json("area.json")
 ROADS = {r["id"]: r["name"] for r in load_json("roads.json")}
 UNITS = {u["id"]: u for u in load_json("units.json")}
 ZONES = {z["id"]: z["name"] for z in load_json("zones.json")}
 DEPTS = {"police": "Police", "eb": "EB (power)", "fire_rescue": "Fire and Rescue", "flood": "Flood"}
-DEPT_COLOR = {"police": "#257de0", "eb": "#f47230", "fire_rescue": "#00b894", "flood": "#f2a600"}
+# Police blue, EB amber, Fire and Rescue red, Flood teal (checked for colour-blind separation)
+DEPT_COLOR = {"police": "#257de0", "eb": "#f2a600", "fire_rescue": "#ec4647", "flood": "#00b894"}
 UNKNOWN = "Don't know"
 JUDGE_NAMES = {"safety": "Safety", "feasibility": "Can it be done", "fairness": "Fairness",
                "data_trust": "Trust in the facts", "side_effects": "Side effects"}
-MARK = {"pass": ":green-badge[✅ pass]", "warn": ":orange-badge[⚠️ warn]", "block": ":red-badge[⛔ block]"}
+MARK = {"pass": ":green-badge[PASS]", "warn": ":orange-badge[WARN]", "block": ":red-badge[BLOCK]"}
+e = html.escape
 
 ss = st.session_state
 ss.setdefault("facts", {})          # ONE list of facts, shared by the forms and the report box
@@ -120,6 +45,9 @@ ss.setdefault("result", None)
 ss.setdefault("run_id", None)
 ss.setdefault("approved", None)
 ss.setdefault("ui_notices", [])
+
+if ss.get("_toast"):
+    st.toast(ss.pop("_toast"), icon="✅")
 
 
 # ---------- helpers ----------
@@ -168,9 +96,12 @@ def pick(label, options, current, key):
 
 
 def show_notices(notes):
+    """A part that failed is shown loudly. Sample-answer notes are small grey badges."""
     for n in notes:
-        badge = ":red-badge[FALLBACK]" if "failed" in n else ":orange-badge[SAMPLE]" if "sample" in n.lower() else ":orange-badge[NOTICE]"
-        st.warning(f"{badge} {n}", icon="⚠️")
+        if "failed" in n:
+            st.warning(f":red-badge[FALLBACK] {n}", icon="⚠️")
+        else:
+            st.markdown(f'<div class="note"><b>SAMPLE</b>{e(n)}</div>', unsafe_allow_html=True)
 
 
 def unit_name(u):
@@ -190,51 +121,66 @@ def make_the_plan():
     ss.result, ss.approved = r, None
 
 
-# ---------- the four department forms ----------
-# Drawn in the sidebar (prefix "") and again under the report box when a chip is clicked (prefix "main_").
-# Same code both times; the prefix only keeps the two copies' widget keys apart.
+def play_replay():
+    raw = json.loads((ROOT / "data" / "replay.json").read_text(encoding="utf-8"))
+    r = load_result(raw)
+    r["replay"] = True
+    with st.status("Playing the saved run…", expanded=True) as box:
+        for h in r["history"]:
+            blocks = [v for v in h["verdicts"] if v.result == "block"]
+            st.write(f"Try {h['try']}: {len(h['proposals'])} steps proposed, "
+                     + (f"blocked ({', '.join(v.option_id or '?' for v in blocks)})" if blocks else "no blocks"))
+            time.sleep(0.8)
+        box.update(label="Saved run played", state="complete")
+    ss.result, ss.approved, ss.run_id = r, None, None
+
+
+def start_over():
+    for k in ("facts", "changes", "asked", "guesses", "result", "run_id", "approved", "ui_notices"):
+        del ss[k]
+    st.rerun()
+
+
+# ---------- the four department forms (shown as pop-ups) ----------
 def _k(prefix, name):
-    return None   # keyless, like the original sidebar widgets, so both copies always start from the current facts
+    return None   # keyless, so each form always starts from the current facts
 
 
-def _saved(prefix):
-    if prefix:    # saved from under the report box: redraw so the sidebar copy shows the new facts at once
-        st.rerun()
+def _saved(prefix, what="Facts"):
+    ss["_toast"] = f"{what} saved"
+    st.rerun()    # closes the pop-up and redraws everything with the new facts
 
 
 def police_form(prefix=""):
-    with st.form(f"{prefix}police"):
-        st.subheader(":material/local_police: Police")
+    with st.form(f"{prefix}police", border=False):
         place = st.selectbox("Place", AREA["places"], key=_k(prefix, "place"),
                              index=AREA["places"].index(fact_value("place")) if fact_value("place") in AREA["places"] else 0)
         cur_roads = fact_value("closed_roads") if isinstance(fact_value("closed_roads"), list) else []
         roads = st.multiselect("Blocked roads", list(ROADS), default=[r for r in cur_roads if r in ROADS],
                                format_func=lambda r: ROADS[r], key=_k(prefix, "roads"))
         crowd = pick("Crowd at the scene?", ["yes", "no"], fact_value("crowd"), f"{prefix}f_crowd")
-        if st.form_submit_button("Save police facts"):
+        if st.form_submit_button("Save police facts", type="primary", width="stretch"):
             set_fact("place", place, "police form")
             ss.facts["closed_roads"] = Fact(name="closed_roads", value=roads, source="police form", time=now())
             set_fact("crowd", crowd, "police form")
             update_supported()
-            _saved(prefix)
+            _saved(prefix, "Police facts")
 
 
 def eb_form(prefix=""):
-    with st.form(f"{prefix}eb"):
-        st.subheader(":material/bolt: EB (power)")
+    with st.form(f"{prefix}eb", border=False):
         line = pick("Power line", ["live", "off"], fact_value("power_line"), f"{prefix}f_line")
         hosp = pick("Is a hospital on the same line?", ["yes", "no"], fact_value("hospital_on_line"), f"{prefix}f_hosp")
         backup = pick("Hospital backup power", ["confirmed", "failed"], fact_value("hospital_backup"), f"{prefix}f_backup")
-        if st.form_submit_button("Save EB facts"):
+        if st.form_submit_button("Save EB facts", type="primary", width="stretch"):
             set_fact("power_line", line, "EB form")
             set_fact("hospital_on_line", hosp, "EB form")
             set_fact("hospital_backup", backup, "EB form")
-            _saved(prefix)
+            _saved(prefix, "EB facts")
 
 
 def fire_form(prefix=""):
-    with st.form(f"{prefix}fire"):
-        st.subheader(":material/local_fire_department: Fire and Rescue")
+    with st.form(f"{prefix}fire", border=False):
         kind = st.selectbox("Incident type", AREA["incident_types"], key=_k(prefix, "kind"),
                             index=AREA["incident_types"].index(fact_value("incident_type"))
                             if fact_value("incident_type") in AREA["incident_types"] else 0)
@@ -242,80 +188,117 @@ def fire_form(prefix=""):
         inj_unknown = st.checkbox("Number injured not known", value=not known("injured"), key=_k(prefix, "inj_unknown"))
         injured = st.number_input("Number injured", min_value=0, step=1, key=_k(prefix, "injured"),
                                   value=int(fact_value("injured")) if known("injured") else 0)
-        if st.form_submit_button("Save fire and rescue facts"):
+        if st.form_submit_button("Save fire and rescue facts", type="primary", width="stretch"):
             set_fact("incident_type", kind, "fire and rescue form")
             set_fact("people_inside", inside, "fire and rescue form")
             set_fact("injured", "unknown" if inj_unknown else int(injured), "fire and rescue form")
             update_supported()
-            _saved(prefix)
+            _saved(prefix, "Fire and rescue facts")
 
 
 def flood_form(prefix=""):
-    with st.form(f"{prefix}flood"):
-        st.subheader(":material/flood: Flood")
+    with st.form(f"{prefix}flood", border=False):
         depth = pick("Water depth", ["dry", "ankle", "knee"], fact_value("water_depth"), f"{prefix}f_depth")
         rising = pick("Water rising?", ["yes", "no"], fact_value("water_rising"), f"{prefix}f_rising")
-        if st.form_submit_button("Save flood facts"):
+        if st.form_submit_button("Save flood facts", type="primary", width="stretch"):
             set_fact("water_depth", depth, "flood form")
             set_fact("water_rising", rising, "flood form")
-            _saved(prefix)
+            _saved(prefix, "Flood facts")
 
 
 FORMS = {"police": police_form, "eb": eb_form, "fire_rescue": fire_form, "flood": flood_form}
+FORM_SOURCE = {"police": "police form", "eb": "EB form", "fire_rescue": "fire and rescue form", "flood": "flood form"}
 CHIPS = [("police", "Police", ":material/local_police:"), ("eb", "EB", ":material/bolt:"),
-         ("fire_rescue", "Fire & Rescue", ":material/local_fire_department:"),
-         ("flood", "Flood", ":material/flood:"), ("more", "More", ":material/add:")]
-ss.setdefault("open_form", None)     # which chip is open under the report box (screen state only)
+         ("fire_rescue", "Fire & Rescue", ":material/local_fire_department:"), ("flood", "Flood", ":material/flood:")]
+@st.dialog("🛡 Police facts")
+def police_dialog():
+    police_form()
 
 
-# ---------- sidebar: operator, sample badges, four quick forms, replay ----------
+@st.dialog("⚡ EB facts")
+def eb_dialog():
+    eb_form()
+
+
+@st.dialog("🔥 Fire & Rescue facts")
+def fire_dialog():
+    fire_form()
+
+
+@st.dialog("🌊 Flood facts")
+def flood_dialog():
+    flood_form()
+
+
+DIALOGS = {"police": police_dialog, "eb": eb_dialog, "fire_rescue": fire_dialog, "flood": flood_dialog}
+
+
+def filled(dept):
+    """A department counts as filled once its form has saved at least one fact."""
+    src = FORM_SOURCE[dept]
+    return any(f.source == src or f.second_source == src for f in facts_list())
+
+
+fake = [n for n, s in connect.status().items() if s == "FAKE"]
+
+# ---------- sidebar: slim panel ----------
 with st.sidebar:
-    st.text_input("Operator name", key="operator", placeholder="Your name (needed to approve)")
+    st.markdown('<div class="sb-brand"><span class="logo">🚨</span>City Response</div>', unsafe_allow_html=True)
 
-    fake = [n for n, s in connect.status().items() if s == "FAKE"]
+    st.markdown('<div class="sb-title">Operator</div>', unsafe_allow_html=True)
+    with st.container(key="op_card"):
+        op_now = (ss.get("operator") or "").strip()
+        initials = "".join(w[0] for w in op_now.split()[:2]).upper() or "?"
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.markdown(f'<span class="avatar">{e(initials)}</span>', unsafe_allow_html=True, width="content")
+            st.text_input("Operator name", key="operator", placeholder="Your name (needed to approve)",
+                          label_visibility="collapsed")
+        if op_now:
+            st.markdown(f'<div class="signed">✓ Signed in as {e(op_now)}</div>', unsafe_allow_html=True)
+
+    st.markdown('<div class="sb-title">Departments</div>', unsafe_allow_html=True)
+    for d, label, _icon in CHIPS:
+        status = ":green-background[Filled]" if filled(d) else ":gray-background[Empty]"
+        if st.button(f"{label} {status}", key=f"dept_row_{d}", icon=":material/circle:", width="stretch"):
+            DIALOGS[d]()
+
+    st.markdown('<div class="sb-title">Sample answers</div>', unsafe_allow_html=True)
     if fake:
-        st.markdown("**Still using sample answers:**")
-        st.markdown(" ".join(f":orange-badge[SAMPLE: {PLAIN.get(n, n)}]" for n in fake))
+        with st.expander(f"Demo mode · {len(fake)} sample parts :gray-badge[demo]", expanded=False):
+            st.markdown("".join(f'<span class="tag">{e(PLAIN.get(n, n))}</span>' for n in fake), unsafe_allow_html=True)
+            st.caption("These parts are not connected yet. Their answers are samples, not real results.")
     else:
         st.markdown(":green-badge[Every part is connected]")
 
-    st.header("Quick forms")
-    st.caption("These work on their own. They fill the same list of facts as the report box.")
-
-    for draw in FORMS.values():
-        draw()
-
-    st.divider()
-    if st.button("▶ REPLAY a saved run (recorded, not live)", width="stretch"):
-        raw = json.loads((ROOT / "data" / "replay.json").read_text(encoding="utf-8"))
-        r = load_result(raw)
-        r["replay"] = True
-        with st.status("Playing the saved run…", expanded=True) as box:
-            for h in r["history"]:
-                blocks = [v for v in h["verdicts"] if v.result == "block"]
-                st.write(f"Try {h['try']}: {len(h['proposals'])} steps proposed, "
-                         + (f"blocked ({', '.join(v.option_id or '?' for v in blocks)})" if blocks else "no blocks"))
-                time.sleep(0.8)
-            box.update(label="Saved run played", state="complete")
-        ss.result, ss.approved, ss.run_id = r, None, None
-    if st.button("Start over", width="stretch"):
-        for k in ("facts", "changes", "asked", "guesses", "result", "run_id", "approved", "ui_notices"):
-            del ss[k]
-        st.rerun()
+    st.markdown('<div class="sb-title">Session</div>', unsafe_allow_html=True)
+    side_replay = st.button("▶ Replay saved run (not live)", key="side_replay", width="stretch")
+    side_restart = st.button("Start over", key="side_restart", width="stretch")
+    st.markdown('<div class="sb-foot">v1 · Module 3</div>', unsafe_allow_html=True)
 
 
-# ---------- main area ----------
-st.title("City emergency control room")
-st.caption(f"{AREA['name']}. All times and units are invented.")
+# ---------- top bar ----------
+with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
+    st.markdown('<div class="brand"><span class="logo">🚨</span><div>City Response Control Room'
+                f'<small>{e(AREA["name"])} · all times and units are invented</small></div></div>',
+                unsafe_allow_html=True, width="content")
+    st.space("stretch")
+    op_now = (ss.get("operator") or "").strip()
+    st.markdown(f'<span class="op-pill">👤 {e(op_now)}</span>' if op_now
+                else '<span class="op-pill none">👤 No operator</span>', unsafe_allow_html=True, width="content")
+    top_replay = st.button("▶ Replay saved run (not live)", key="top_replay")
+    top_restart = st.button("Start over", key="top_restart")
+
+if side_restart or top_restart:
+    start_over()
+if side_replay or top_replay:
+    play_replay()
+
 if fake:
-    st.info(":orange-badge[SAMPLE] Some parts are not connected yet and give sample answers: "
-            + ", ".join(PLAIN.get(n, n) for n in fake) + ". Sample answers are not real results.", icon="ℹ️")
+    st.markdown(f'<div class="note"><b>DEMO MODE</b>{len(fake)} parts give sample answers, not real results '
+                '(see the sidebar).</div>', unsafe_allow_html=True)
 show_notices(ss.ui_notices)
 
-if ss.open_form:
-    st.markdown(f"<style>.st-key-chip_{ss.open_form} button {{ border-color: #4f46e5 !important; color: #4f46e5 !important;"
-                f" background: rgba(79,70,229,.06) !important; }}</style>", unsafe_allow_html=True)
-# Report box
+# ---------- report box ----------
 with st.container(key="report_section"):
     st.markdown('<div class="rb-hero"><h2>What\'s the emergency?</h2>'
                 '<p>City Control Room - coordinated response</p></div>', unsafe_allow_html=True)
@@ -324,20 +307,15 @@ with st.container(key="report_section"):
                               placeholder="Describe the incident... e.g. Fire in two houses near River Road, 7 people burnt")
         with st.container(horizontal=True, vertical_alignment="center", key="report_bar"):
             with st.popover("", icon=":material/add:", key="report_plus", help="More ways to add facts"):
-                st.caption("Attachments are not supported yet. Use the department chips below, "
-                           "or the quick forms in the sidebar, to add facts.")
+                st.caption("Attachments are not supported yet. Use the department buttons below, "
+                           "or the department list in the sidebar, to add facts.")
             st.space("stretch")
             read_clicked = st.button("Read the report", icon=":material/arrow_upward:", key="read_report",
                                      help="Read the report", disabled=not report.strip())
     with st.container(horizontal=True, horizontal_alignment="center", key="report_chips"):
         for chip, label, icon in CHIPS:
-            if st.button(label, icon=icon, key=f"chip_{chip}"):
-                ss.open_form = None if ss.open_form == chip else chip
-                st.rerun()
-    if ss.open_form:
-        for name, draw in FORMS.items():
-            if ss.open_form in (name, "more"):
-                draw("main_")
+            if st.button(f"✓ {label}" if filled(chip) else label, icon=icon, key=f"chip_{chip}"):
+                DIALOGS[chip]()
 if read_clicked:
     call = Caller()
     new = call("read_report", report, facts_list())
@@ -351,104 +329,157 @@ if read_clicked:
 if fact_value("supported") == "no":
     st.error(AREA["refuse_text"], icon="⛔")
 
-# One quick question at a time
+# ---------- one quick question at a time ----------
 if ss.facts and fact_value("supported") != "no":
     call = Caller()
     q = call("next_question", facts_list())
     if q is not None and q.fact not in ss.asked:
-        st.markdown(f"**Quick question** (from {DEPTS.get(q.asked_by, q.asked_by)}): {q.text}")
-        if "next_question" in call.samples_used:
-            st.caption("Sample question: the question part is not connected yet.")
-        answers = dict(q.answers)
-        if q.answers and UNKNOWN not in answers:
-            answers[UNKNOWN] = "unknown"
-        if answers:
-            cols = st.columns(len(answers))
-            for col, (label, value) in zip(cols, answers.items()):
-                if col.button(label, key=f"q_{q.fact}_{label}", width="stretch"):
-                    set_fact(q.fact, value, "question")
-                    ss.asked.append(q.fact)
-                    if value == "unknown":
-                        ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}")
-                    st.rerun()
-        else:
-            with st.form(f"free_{q.fact}"):
-                text = st.text_input("Answer")
-                c1, c2 = st.columns(2)
-                if c1.form_submit_button("Save answer") and text.strip():
-                    set_fact(q.fact, text.strip(), "question"); ss.asked.append(q.fact); st.rerun()
-                if c2.form_submit_button(UNKNOWN):
-                    set_fact(q.fact, "unknown", "question"); ss.asked.append(q.fact)
-                    ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}"); st.rerun()
-        st.caption(f"If you don't know: {q.if_unknown}")
+        with st.container(key="card_question"):
+            st.markdown(f"#### :material/help: Quick question · {DEPTS.get(q.asked_by, q.asked_by)}")
+            st.markdown(q.text)
+            if "next_question" in call.samples_used:
+                st.markdown('<div class="note"><b>SAMPLE</b>The question part is not connected yet.</div>',
+                            unsafe_allow_html=True)
+            answers = dict(q.answers)
+            if q.answers and UNKNOWN not in answers:
+                answers[UNKNOWN] = "unknown"
+            if answers:
+                cols = st.columns(len(answers))
+                for col, (label, value) in zip(cols, answers.items()):
+                    if col.button(label, key=f"q_{q.fact}_{label}", width="stretch"):
+                        set_fact(q.fact, value, "question")
+                        ss.asked.append(q.fact)
+                        if value == "unknown":
+                            ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}")
+                        st.rerun()
+            else:
+                with st.form(f"free_{q.fact}"):
+                    text = st.text_input("Answer")
+                    c1, c2 = st.columns(2)
+                    if c1.form_submit_button("Save answer") and text.strip():
+                        set_fact(q.fact, text.strip(), "question"); ss.asked.append(q.fact); st.rerun()
+                    if c2.form_submit_button(UNKNOWN):
+                        set_fact(q.fact, "unknown", "question"); ss.asked.append(q.fact)
+                        ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}"); st.rerun()
+            st.caption(f"If you don't know: {q.if_unknown}")
     show_notices(call.notices)
 for g in ss.guesses:
     st.caption("Not known → " + g)
 
-# Facts table
-st.subheader("2. Facts so far")
-if ss.facts:
-    st.dataframe(pd.DataFrame([{"fact": f.name, "value": ", ".join(ROADS.get(x, x) for x in f.value)
-                                if isinstance(f.value, list) else f.value, "source": f.source,
-                                "second source": f.second_source or "", "trust": f.label, "time": f.time}
-                               for f in facts_list()]), hide_index=True, width="stretch")
-else:
-    st.caption("No facts yet. Use the quick forms on the left, or the report box.")
+# ---------- facts so far ----------
+with st.container(key="card_facts"):
+    st.markdown("#### :material/fact_check: Facts so far")
+    if ss.facts:
+        st.dataframe(pd.DataFrame([{"fact": f.name, "value": ", ".join(ROADS.get(x, x) for x in f.value)
+                                    if isinstance(f.value, list) else str(f.value), "source": f.source,
+                                    "second source": f.second_source or "", "trust": f.label, "time": f.time}
+                                   for f in facts_list()]), hide_index=True, width="stretch")
+    else:
+        st.caption("No facts yet. Describe the incident above, or use the department buttons.")
 
-# Make the plan
-st.subheader("3. Plan")
+# ---------- make the plan ----------
 ready = known("incident_type") and known("place") and fact_value("supported") != "no"
 if not ready:
     st.caption("“Make the plan” works once the incident type and the place are known.")
-if st.button("Make the plan", type="primary", disabled=not ready):
+if st.button("Make the plan", type="primary", disabled=not ready, key="make_plan", width="stretch",
+             icon=":material/route:"):
     with st.spinner("Working out a safe order…"):
         make_the_plan()
 
+
+def step_list(plan):
+    items = "".join(
+        f'<div class="step"><div class="when">min {s.start}–{s.end}<small>{s.end - s.start} min</small></div>'
+        f'<div><div class="what">{e(s.action)}</div>'
+        f'<div class="meta"><span class="dept"><span class="dot" style="background:{DEPT_COLOR[s.department]}">'
+        f'</span>{e(DEPTS[s.department])}</span>{e(unit_name(s.unit))} · {e(ZONES.get(s.zone, s.zone))} · '
+        f'<code>{e(s.option_id)}</code></div>'
+        f'<div class="meta">Waits for: {e(", ".join(s.needs) or "nothing")}</div></div></div>'
+        for s in plan.steps)
+    st.markdown(f'<div class="steps">{items}</div>', unsafe_allow_html=True)
+
+
+def gantt(plan):
+    """One row per unit, bars coloured by department. Needs plotly."""
+    import plotly.graph_objects as go
+    order = list(dict.fromkeys(unit_name(s.unit) for s in plan.steps))
+    fig = go.Figure()
+    for d, name in DEPTS.items():
+        steps = [s for s in plan.steps if s.department == d]
+        if not steps:
+            continue
+        fig.add_trace(go.Bar(
+            name=name, orientation="h", y=[unit_name(s.unit) for s in steps], x=[s.end - s.start for s in steps],
+            base=[s.start for s in steps], marker=dict(color=DEPT_COLOR[d], line=dict(color="#ffffff", width=2)),
+            text=[s.option_id for s in steps], textposition="inside", insidetextanchor="start",
+            customdata=[[s.action, ZONES.get(s.zone, s.zone), s.start, s.end] for s in steps],
+            hovertemplate="<b>%{text}</b><br>%{customdata[0]}<br>%{customdata[1]}<br>"
+                          "minute %{customdata[2]}–%{customdata[3]}<extra>" + name + "</extra>"))
+    fig.update_layout(barmode="overlay", height=60 + 38 * len(order), margin=dict(l=0, r=10, t=30, b=30),
+                      plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", font=dict(family="Inter, system-ui, sans-serif"),
+                      legend=dict(orientation="h", y=1.08, x=0), bargap=0.35)
+    fig.update_xaxes(title="Minutes after the report", gridcolor="#eef0f3", zeroline=False)
+    fig.update_yaxes(categoryorder="array", categoryarray=order[::-1])
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+
+def delta(ours, alone):
+    """Text and colour for 'our plan' against 'departments alone' (lower is better)."""
+    if ours is None:
+        return None, "off"
+    if alone is None:
+        return "alone: never", "normal"
+    d = ours - alone
+    return (f"{d:+d} vs alone", "inverse") if d else ("same as alone", "off")
+
+
+# ---------- results ----------
 r = ss.result
 if r:
     if r.get("replay"):
         st.info(f"REPLAY of a saved run (recorded {r.get('saved_at', '?')}). This is not live. {r.get('about', '')}",
                 icon="▶")
     show_notices(r["notices"])
-    if r["status"] == "refused":
-        st.error(r["message"], icon="⛔")
-    elif r["status"] == "hold":
-        st.error("No safe plan. " + r["message"], icon="⛔")
-        st.markdown("**Order to every unit: hold at your waiting point.**")
-        st.dataframe(pd.DataFrame([{"unit": h["name"], "wait at": h["waiting_point"]} for h in r["hold"]]),
-                     hide_index=True, width="stretch")
-        if r["plan"].problems:
-            st.markdown("**Why:**")
-            for p in r["plan"].problems:
-                st.markdown(f"- {p}")
-    else:
-        plan = r["plan"]
-        st.success(f"{r['message']} Last person out at minute {plan.last_person_out}"
-                   + (f" ({ZONES.get(plan.worst_zone, plan.worst_zone)})." if plan.worst_zone else "."), icon="✅")
-        for p in plan.problems:
-            st.caption("Note: " + p)
+    plan = r["plan"]
+
+    with st.container(key="card_status"):
+        st.markdown("#### :material/flag: Status")
+        if r["status"] == "refused":
+            st.markdown(f'<div class="banner bad">⛔ <div>{e(r["message"])}</div></div>', unsafe_allow_html=True)
+        elif r["status"] == "hold":
+            kind = "bad" if plan.status == "no_safe_plan" else "hold"
+            st.markdown(f'<div class="banner {kind}">⛔ <div>No safe plan. Every unit holds at its waiting point.'
+                        f'<small>{e(r["message"])}</small></div></div>', unsafe_allow_html=True)
+            st.dataframe(pd.DataFrame([{"unit": h["name"], "wait at": h["waiting_point"]} for h in r["hold"]]),
+                         hide_index=True, width="stretch")
+            if plan.problems:
+                st.markdown("**Why:**")
+                for p in plan.problems:
+                    st.markdown(f"- {p}")
+        else:
+            st.markdown(f'<div class="banner ok">✅ <div>{e(r["message"])}</div></div>', unsafe_allow_html=True)
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Last person out", f"min {plan.last_person_out}" if plan.last_person_out is not None else "—")
+            m2.metric("Worst zone", ZONES.get(plan.worst_zone, plan.worst_zone) if plan.worst_zone else "—")
+            m3.metric("Tries", r["tries"])
+            for p in plan.problems:
+                st.caption("Note: " + p)
 
     if r["status"] != "refused":
-        tab_time, tab_warn, tab_judge, tab_first, tab_compare = st.tabs(
-            ["Timeline", "Warnings", "Judges", "First try and what changed", "Ours vs departments alone"])
-
-        with tab_time:
-            plan = r["plan"]
+        with st.container(key="card_timeline"):
+            st.markdown("#### :material/view_timeline: Timeline")
             if plan.steps:
                 rows = [{"unit": unit_name(s.unit), "department": DEPTS[s.department], "step": s.option_id,
                          "what": s.action, "where": ZONES.get(s.zone, s.zone), "start": s.start, "end": s.end,
                          "waits for": ", ".join(s.needs) or "nothing"} for s in plan.steps]
                 df = pd.DataFrame(rows)
-                e = html.escape
-                items = "".join(
-                    f'<div class="step"><div class="when">min {s.start}–{s.end}<small>{s.end - s.start} min</small></div>'
-                    f'<div><div class="what">{e(s.action)}</div>'
-                    f'<div class="meta"><span class="dept"><span class="dot" style="background:{DEPT_COLOR[s.department]}">'
-                    f'</span>{e(DEPTS[s.department])}</span>{e(unit_name(s.unit))} · {e(ZONES.get(s.zone, s.zone))} · '
-                    f'<code>{e(s.option_id)}</code></div>'
-                    f'<div class="meta">Waits for: {e(", ".join(s.needs) or "nothing")}</div></div></div>'
-                    for s in plan.steps)
-                st.markdown(f'<div class="steps">{items}</div>', unsafe_allow_html=True)
+                try:
+                    gantt(plan)
+                except ImportError:
+                    step_list(plan)
+                except Exception as ex:  # never hide it
+                    st.caption(f"The chart could not be drawn ({type(ex).__name__}: {ex}). Showing the step list.")
+                    step_list(plan)
                 with st.expander("Table view"):
                     st.dataframe(df, hide_index=True, width="stretch")
                 if r["arrivals"]:
@@ -460,137 +491,157 @@ if r:
             else:
                 st.caption("No timeline: there is no safe plan.")
 
-        with tab_warn:
+        with st.container(key="card_warnings"):
+            st.markdown("#### :material/warning: Warnings")
             if not r["warnings"]:
                 st.caption("No knock-on effects found.")
             for w in r["warnings"]:
-                st.warning(f":orange-badge[Warning] **{w.option_id}**: {w.text}\n\nChain: {' → '.join(w.chain)}"
-                           + (f"\n\nFix: wait for '{w.fix_need}'" if w.fix_need else "")
-                           + ("\n\n(No data about part of this chain.)" if w.no_data else ""), icon="⚡")
+                st.markdown(f":orange-badge[⚡ {w.option_id}] {w.text}")
+                st.caption(f"Chain: {' → '.join(w.chain)}"
+                           + (f" · Fix: wait for '{w.fix_need}'" if w.fix_need else "")
+                           + (" · No data about part of this chain." if w.no_data else ""))
 
-        with tab_judge:
+        with st.container(key="card_judges"):
+            st.markdown("#### :material/gavel: Judges' verdicts")
             cols = st.columns(max(len(r["verdicts"]), 1))
-            for col, v in zip(cols, r["verdicts"]):
-                col.markdown(f"**{JUDGE_NAMES.get(v.judge, v.judge)}**")
-                col.markdown(MARK[v.result] + (f" `{v.option_id}`" if v.option_id else ""))
-                col.caption(v.reason)
+            for i, (col, v) in enumerate(zip(cols, r["verdicts"])):
+                with col.container(key=f"judge_{i}"):
+                    st.markdown(f"**{JUDGE_NAMES.get(v.judge, v.judge)}**")
+                    st.markdown(MARK[v.result] + (f" `{v.option_id}`" if v.option_id else ""))
+                    st.caption(v.reason)
 
-        with tab_first:
+        with st.container(key="card_first"):
+            st.markdown("#### :material/compare_arrows: First try and what changed")
             hist = r["history"]
             if len(hist) < 2:
                 st.caption("The first try was not blocked." if hist else "No tries were made.")
             else:
                 first, last = hist[0], hist[-1]
-                st.markdown(f"**Try 1 was blocked.** Tries made: {r['tries']}.")
-                for v in first["verdicts"]:
-                    if v.result == "block":
-                        st.error(f"{JUDGE_NAMES.get(v.judge, v.judge)} blocked **{v.option_id}**: {v.reason}", icon="⛔")
-                before = {p.option_id for p in first["proposals"]}
-                after = {p.option_id for p in last["proposals"]}
-                st.markdown(f"**Rejected:** {', '.join(r['rejected']) or 'nothing'}")
-                st.markdown(f"**Taken out:** {', '.join(sorted(before - after)) or 'nothing'}  \n"
-                            f"**Brought in:** {', '.join(sorted(after - before)) or 'nothing'}")
-                for h in hist:
-                    for n in h["fix_notes"]:
-                        st.caption(f"Try {h['try']}: {n}")
+                left, right = st.columns(2)
+                with left:
+                    st.markdown("**Try 1** :red-badge[blocked]")
+                    for v in first["verdicts"]:
+                        if v.result == "block":
+                            st.markdown(f":red-badge[BLOCK] **{JUDGE_NAMES.get(v.judge, v.judge)}** on "
+                                        f"`{v.option_id}`: {v.reason}")
+                    st.caption("Steps: " + ", ".join(p.option_id for p in first["proposals"]))
+                with right:
+                    st.markdown(f"**What changed** · tries made: {r['tries']}")
+                    before = {p.option_id for p in first["proposals"]}
+                    after = {p.option_id for p in last["proposals"]}
+                    st.markdown(f"**Rejected:** {', '.join(r['rejected']) or 'nothing'}  \n"
+                                f"**Taken out:** {', '.join(sorted(before - after)) or 'nothing'}  \n"
+                                f"**Brought in:** {', '.join(sorted(after - before)) or 'nothing'}")
+                    for h in hist:
+                        for n in h["fix_notes"]:
+                            st.caption(f"Try {h['try']}: {n}")
 
-        with tab_compare:
+        with st.container(key="card_compare"):
+            st.markdown("#### :material/balance: Our plan vs departments alone")
             c = r.get("compare")
             if c:
-                ours = c["ours"] or {}
-                st.dataframe(pd.DataFrame([
-                    {"measure": "People sent into an unsafe zone", "our plan": ours.get("unsafe_entries"),
-                     "departments alone": c["alone"]["unsafe_entries"]},
-                    {"measure": "Last person out (minute)", "our plan": ours.get("last_person_out"),
-                     "departments alone": c["alone"]["last_person_out"] or "never (blocked)"},
-                    {"measure": "Longest wait (minutes)", "our plan": ours.get("worst_wait"),
-                     "departments alone": c["alone"]["worst_wait"] or "never (blocked)"},
-                ]).astype(str), hide_index=True, width="stretch")
+                ours, alone = c["ours"] or {}, c["alone"]
+                left, right = st.columns(2)
+                with left.container(key="cmp_ours"):
+                    st.markdown("**Our plan**")
+                    for label, k in (("People sent into an unsafe zone", "unsafe_entries"),
+                                     ("Last person out (minute)", "last_person_out"),
+                                     ("Longest wait (minutes)", "worst_wait")):
+                        dt, dc = delta(ours.get(k), alone.get(k))
+                        st.metric(label, "—" if ours.get(k) is None else ours.get(k), dt, delta_color=dc)
+                with right.container(key="cmp_alone"):
+                    st.markdown("**Departments alone**")
+                    st.metric("People sent into an unsafe zone", alone["unsafe_entries"])
+                    st.metric("Last person out (minute)", alone["last_person_out"] or "never (blocked)")
+                    st.metric("Longest wait (minutes)", alone["worst_wait"] or "never (blocked)")
                 show_notices(c["notes"])
 
-        # Approve
-        st.subheader("4. Approve")
-        op = (ss.get("operator") or "").strip()
-        if ss.approved:
-            st.success(f"Approved by {ss.approved['by']} at {ss.approved['at']}.", icon="✅")
-        elif r.get("replay"):
-            st.caption("A replay cannot be approved. Make a live plan to approve.")
-        elif r["status"] != "ok":
-            st.caption("Nothing to approve: there is no safe plan.")
+    # ---------- approve and ask for a change ----------
+    with st.container(key="card_approve"):
+        if r["status"] != "refused":
+            st.markdown("#### :material/verified: Approve")
+            op = (ss.get("operator") or "").strip()
+            if ss.approved:
+                st.success(f"Approved by {ss.approved['by']} at {ss.approved['at']}.", icon="✅")
+            elif r.get("replay"):
+                st.caption("A replay cannot be approved. Make a live plan to approve.")
+            elif r["status"] != "ok":
+                st.caption("Nothing to approve: there is no safe plan.")
+            else:
+                if not op:
+                    st.caption("Type your name in the sidebar to approve.")
+                if st.button(f"Approve this plan as {op or '…'}", type="primary", disabled=not op, key="approve",
+                             icon=":material/check:"):
+                    ss.approved = {"by": op, "at": now()}
+                    dlog.add_row(ss.run_id, LogRow(time=now(), who=op, step="approve", decision="approved",
+                                                   inputs=[s.option_id for s in r["plan"].steps],
+                                                   result=f"last person out at minute {r['plan'].last_person_out}"))
+                    st.rerun()
+
+        st.markdown("#### :material/edit_note: Ask for a change")
+        with st.container(key="change_card"):
+            with st.form("change_text", border=False):
+                text = st.text_input("Say what changed", placeholder="Police team 1 is not available",
+                                     label_visibility="collapsed")
+                if st.form_submit_button("Read this change") and text.strip():
+                    call = Caller()
+                    new = call("read_change", text, facts_list())
+                    ss.changes += new
+                    ss.ui_notices = list(call.notices)
+                    if "read_change" in call.samples_used:
+                        ss.ui_notices.append("The change reader is not connected yet: the change added is a SAMPLE, not read from your text.")
+                    make_the_plan(); st.rerun()
+            st.caption("Or pick the change yourself:")
+            kinds = {"close_road": "Close a road", "remove_unit": "A unit is not available",
+                     "reserve_unit": "Keep a unit in reserve", "dark_junction": "Junction signals are off",
+                     "doubt_fact": "Doubt a fact"}
+            units_named = {u: v["name"] for u, v in UNITS.items()}
+            targets = {"close_road": ROADS, "remove_unit": units_named, "reserve_unit": units_named,
+                       "dark_junction": {"junction_1": ZONES["junction_1"]}, "doubt_fact": {f: f for f in ss.facts}}
+            c1, c2, c3 = st.columns([2, 2, 1.3], vertical_alignment="bottom")
+            k = c1.selectbox("Change", list(kinds), format_func=kinds.get, key="chg_kind")
+            t = c2.selectbox("Which one", list(targets[k]), format_func=targets[k].get, key=f"chg_target_{k}")
+            if c3.button("Apply this change", disabled=t is None):
+                ss.changes.append(Change(kind=k, target=t, note=f"picked by {ss.get('operator') or 'operator'}"))
+                ss.ui_notices = []
+                make_the_plan(); st.rerun()
+        if ss.changes:
+            st.markdown("**Changes in force:** " + " ".join(f":gray-badge[{c.kind} {c.target}]" for c in ss.changes))
+            if st.button("Clear changes"):
+                ss.changes = []; make_the_plan(); st.rerun()
+
+    # ---------- record ----------
+    with st.expander(":material/history: Record (add-only, cannot be edited)", expanded=False):
+        if r.get("replay"):
+            st.caption("Showing the saved run's record (not stored in the live record).")
+            rows = [x.model_dump() for x in r["log"]]
         else:
-            if not op:
-                st.caption("Type your name in the sidebar to approve.")
-            if st.button(f"Approve this plan as {op or '…'}", type="primary", disabled=not op):
-                ss.approved = {"by": op, "at": now()}
-                dlog.add_row(ss.run_id, LogRow(time=now(), who=op, step="approve", decision="approved",
-                                               inputs=[s.option_id for s in r["plan"].steps],
-                                               result=f"last person out at minute {r['plan'].last_person_out}"))
-                st.rerun()
-
-    # Ask for a change
-    st.subheader("5. Ask for a change")
-    with st.form("change_text"):
-        text = st.text_input("Say what changed", placeholder="Police team 1 is not available")
-        if st.form_submit_button("Read this change") and text.strip():
-            call = Caller()
-            new = call("read_change", text, facts_list())
-            ss.changes += new
-            ss.ui_notices = list(call.notices)
-            if "read_change" in call.samples_used:
-                ss.ui_notices.append("The change reader is not connected yet: the change added is a SAMPLE, not read from your text.")
-            make_the_plan(); st.rerun()
-    st.caption("Or pick the change yourself:")
-    kinds = {"close_road": "Close a road", "remove_unit": "A unit is not available",
-             "reserve_unit": "Keep a unit in reserve", "dark_junction": "Junction signals are off",
-             "doubt_fact": "Doubt a fact"}
-    units_named = {u: v["name"] for u, v in UNITS.items()}
-    targets = {"close_road": ROADS, "remove_unit": units_named, "reserve_unit": units_named,
-               "dark_junction": {"junction_1": ZONES["junction_1"]}, "doubt_fact": {f: f for f in ss.facts}}
-    c1, c2, c3 = st.columns([2, 2, 1])
-    k = c1.selectbox("Change", list(kinds), format_func=kinds.get, key="chg_kind")
-    t = c2.selectbox("Which one", list(targets[k]), format_func=targets[k].get, key=f"chg_target_{k}")
-    if c3.button("Apply this change", disabled=t is None):
-        ss.changes.append(Change(kind=k, target=t, note=f"picked by {ss.get('operator') or 'operator'}"))
-        ss.ui_notices = []
-        make_the_plan(); st.rerun()
-    if ss.changes:
-        st.markdown("**Changes in force:** " + "; ".join(f"{c.kind} {c.target}" for c in ss.changes))
-        if st.button("Clear changes"):
-            ss.changes = []; make_the_plan(); st.rerun()
-
-    # Record view
-    st.subheader("6. Record")
-    if r.get("replay"):
-        st.caption("Showing the saved run's record (not stored in the live record).")
-        rows = [x.model_dump() for x in r["log"]]
-    else:
-        st.caption(f"Run {ss.run_id}. The record can be added to, never edited or deleted.")
-        rows = dlog.read_rows(ss.run_id)
-    if rows:
-        st.dataframe(pd.DataFrame(rows)[["time", "who", "step", "decision", "result"]], hide_index=True,
-                     width="stretch", height=260)
-    plan = r["plan"]
-    if plan.steps:
-        st.markdown("**Trace a decision back to its facts**")
-        sid = st.selectbox("Step", [s.option_id for s in plan.steps],
-                           format_func=lambda i: f"{i}: {next(s.action for s in plan.steps if s.option_id == i)}")
-        s = next(x for x in plan.steps if x.option_id == sid)
-        giver = {g: x for x in plan.steps for g in x.gives}
-        st.markdown(f"- **Proposed by** {DEPTS[s.department]} for {unit_name(s.unit)} at {ZONES.get(s.zone, s.zone)}, "
-                    f"minute {s.start} to {s.end}. Reason: {s.reason or '—'}")
-        for n in s.needs:
-            g = giver.get(n)
-            st.markdown(f"- **Waits for** '{n}' ← {g.option_id} ({g.action}), done at minute {g.end}" if g
-                        else f"- **Waits for** '{n}' (not made true by any step)")
-        for w in r["warnings"]:
-            if w.option_id == sid:
-                st.markdown(f"- **Warning:** {w.text}")
-        for v in r["verdicts"]:
-            if v.option_id == sid or v.result != "pass":
-                st.markdown(f"- **{JUDGE_NAMES.get(v.judge, v.judge)}:** {v.result}. {v.reason}")
-        st.markdown("- **Facts this rested on:**")
-        st.dataframe(pd.DataFrame([{"fact": f.name, "value": str(f.value), "source": f.source,
-                                    "second source": f.second_source or "", "trust": f.label, "time": f.time}
-                                   for f in r["facts"]]), hide_index=True, width="stretch")
-        if any(f.label == "Low" or f.value == "unknown" for f in r["facts"]):
-            st.caption("Facts marked Low or unknown were treated with the safer guess.")
+            st.caption(f"Run {ss.run_id}. The record can be added to, never edited or deleted.")
+            rows = dlog.read_rows(ss.run_id)
+        if rows:
+            st.dataframe(pd.DataFrame(rows)[["time", "who", "step", "decision", "result"]], hide_index=True,
+                         width="stretch", height=260)
+        if plan.steps:
+            st.markdown("**Trace a decision back to its facts**")
+            sid = st.selectbox("Step", [s.option_id for s in plan.steps],
+                               format_func=lambda i: f"{i}: {next(s.action for s in plan.steps if s.option_id == i)}")
+            s = next(x for x in plan.steps if x.option_id == sid)
+            giver = {g: x for x in plan.steps for g in x.gives}
+            st.markdown(f"- **Proposed by** {DEPTS[s.department]} for {unit_name(s.unit)} at {ZONES.get(s.zone, s.zone)}, "
+                        f"minute {s.start} to {s.end}. Reason: {s.reason or '—'}")
+            for n in s.needs:
+                g = giver.get(n)
+                st.markdown(f"- **Waits for** '{n}' ← {g.option_id} ({g.action}), done at minute {g.end}" if g
+                            else f"- **Waits for** '{n}' (not made true by any step)")
+            for w in r["warnings"]:
+                if w.option_id == sid:
+                    st.markdown(f"- **Warning:** {w.text}")
+            for v in r["verdicts"]:
+                if v.option_id == sid or v.result != "pass":
+                    st.markdown(f"- **{JUDGE_NAMES.get(v.judge, v.judge)}:** {v.result}. {v.reason}")
+            st.markdown("- **Facts this rested on:**")
+            st.dataframe(pd.DataFrame([{"fact": f.name, "value": str(f.value), "source": f.source,
+                                        "second source": f.second_source or "", "trust": f.label, "time": f.time}
+                                       for f in r["facts"]]), hide_index=True, width="stretch")
+            if any(f.label == "Low" or f.value == "unknown" for f in r["facts"]):
+                st.caption("Facts marked Low or unknown were treated with the safer guess.")
