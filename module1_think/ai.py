@@ -104,7 +104,7 @@ def ask_json(system: str, user: str, schema: dict, check=None):
                 _limit_until = time.time() + LIMIT_PAUSE_SECONDS
                 return None, f"AI limit reached ({model}); fallback used at once"
             text = type(e).__name__ + (f" {e.code}" if hasattr(e, "code") else "")
-            msg = str(getattr(e, "message", "") or "")
+            msg = str(getattr(e, "message", "") or (e if isinstance(e, ValueError) else ""))
             if msg and _key() not in msg:                # never let the key into a note
                 text += f": {msg[:120]}"
             if isinstance(e, Slow) or "timeout" in str(e).lower() or "Timeout" in type(e).__name__:
