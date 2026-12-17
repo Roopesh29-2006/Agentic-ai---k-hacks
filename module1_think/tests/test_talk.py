@@ -114,7 +114,8 @@ class Promises(unittest.TestCase):
                         r3={"eb": eb_final("EB_SECTION")})
         p, log = run(script, rejected=["EB_WHOLE"])
         ans = entries(log, kind="answer", **{"from": "Police", "to": "EB"})
-        self.assertEqual(ans[0]["checked"], False)               # 12 > asked minute 7: a yes that is too late
+        self.assertIs(ans[0]["checked"], True)                   # 12 > asked minute 7: an honest late yes ...
+        self.assertIn("Counter-offer (said yes, but later than asked)", ans[0]["text"])   # ... is a counter-offer
         # the same promise as a counter-offer is true
         script.r2["police"] = {**script.r2["police"], "answer": "counter"}
         p, log = run(script, rejected=["EB_WHOLE"])
@@ -277,3 +278,91 @@ class AIOff(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PromiseCountsNeeds(unittest.TestCase):
+    def test_test_before_the_cut_is_a_false_promise(self):
+        # EB_WHOLE rejected: EB's draft is the section cut, crew ready at minute 14; the test can end at 17, not 9
+        def fire(view):
+            a = fastest(view)
+            a["request"] = {"to": "eb", "need": "power_confirmed:houses", "by_minute": 10, "why": "Engines wait."}
+            return a
+        s = Script(r1={"fire_rescue": fire},
+                   r2={"eb": {"answer": "counter", "option_id": "EB_TEST", "unit": "eb_tester", "minute": 9,
+                              "text": "Tester there at 9."}})
+        _, log = run(s, rejected=["EB_WHOLE"])
+        a = entries(log, kind="answer", **{"from": "EB"})[0]
+        self.assertIs(a["checked"], False)
+        self.assertIn("minute 17", a["text"])
+
+    def test_code_answer_uses_the_real_minute(self):
+        def fire(view):
+            a = fastest(view)
+            a["request"] = {"to": "eb", "need": "power_confirmed:houses", "by_minute": 10, "why": "Engines wait."}
+            return a
+        s = Script(r1={"fire_rescue": fire}, fail=[(1, "eb")])
+        _, log = run(s, rejected=["EB_WHOLE"])
+        a = entries(log, kind="answer", **{"from": "EB"})[0]
+        self.assertIn("Counter-offer", a["text"])
+        self.assertIn("by minute 17", a["text"])
+        self.assertTrue(a["checked"])
+
+
+class PromisesBookUnits(unittest.TestCase):
+    def two_asks(self):
+        def eb(view):
+            a = eb_asks_police()(view)
+            return a
+
+        def fire(view):
+            a = fastest(view)
+            a["request"] = {"to": "police", "need": "clear:access_road", "by_minute": 10, "why": "Engines."}
+            return a
+        return eb, fire
+
+    def test_same_unit_cannot_be_promised_twice(self):
+        eb, fire = self.two_asks()
+        p1 = {"answer": "yes", "option_id": "POL_HOLD", "unit": "police_1", "minute": 5, "text": "Team 1 holds."}
+        calls = []
+
+        def police_r2(view):
+            calls.append(1)
+            return p1 if len(calls) == 1 else {"answer": "yes", "option_id": "POL_CLEAR", "unit": "police_1",
+                                                 "minute": 7, "text": "Team 1 clears too."}
+        s = Script(r1={"eb": eb, "fire_rescue": fire}, r2={"police": police_r2}, r3={"eb": eb_final("EB_SECTION")})
+        _, log = run(s)
+        ans = entries(log, kind="answer", **{"from": "Police"})
+        self.assertEqual(len(ans), 2)
+        self.assertTrue(ans[0]["checked"])
+        self.assertIs(ans[1]["checked"], False)                       # team 1 must stay at the junction
+        self.assertIn("busy holding another place", ans[1]["text"])
+
+    def test_code_answer_sees_earlier_promise(self):
+        eb, fire = self.two_asks()
+        s = Script(r1={"eb": eb, "fire_rescue": fire},
+                   r2={"police": {"answer": "yes", "option_id": "POL_HOLD", "unit": "police_1", "minute": 5,
+                                  "text": "Team 1 holds."}})
+        orig_take = talk.Talk.take
+        n = {"r2": 0}
+
+        def take(self, keep=0):                                       # only one AI answer allowed in round 2
+            if keep == talk.KEEP_FOR_FINAL:
+                n["r2"] += 1
+                if n["r2"] > 1:
+                    return False
+            return orig_take(self, keep)
+        with mock.patch.object(talk.Talk, "take", take):
+            _, log = run(s)
+        ans = entries(log, kind="answer", **{"from": "Police"})
+        code = next(a for a in ans if a["by_ai"] is False)
+        self.assertNotIn("Traffic police team 1", code["text"])        # team 1 is promised to EB
+        self.assertIn("Traffic police team 2", code["text"])
+
+    def test_dropped_promise_gives_back_own_draft(self):
+        s = Script(r1={"eb": eb_asks_police()},
+                   r2={"police": {"answer": "yes", "option_id": "POL_POWER", "unit": "police_1", "minute": 12,
+                                  "text": "Portable power."}},
+                   r3={"eb": eb_final("EB_POLE")})
+        p, _ = run(s)
+        self.assertIn("POL_HOLD", p)
+        self.assertNotIn("POL_POWER", p)

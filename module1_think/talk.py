@@ -86,6 +86,7 @@ class Talk:
         self.calls = 0                                   # AI calls asked for (the budget)
         self.reused = 0                                  # of those, answered from same-input reuse
         self.drafts, self.finals, self.notes = {}, {}, {}
+        self.working = {}                                # drafts plus promised jobs: what promises are checked on
         self.promises = []                               # accepted promises, for binding in propose()
 
     # --- budget ---
@@ -124,24 +125,56 @@ class Talk:
 
     def busy_job(self, dept, unit, not_option=None):
         """The draft job (option row) this unit already has in its department, if any."""
-        for p in self.drafts.get(dept, []):
+        for p in self.working.get(dept, []):
             if p["unit"] == unit and p["option_id"] != not_option:
                 return next((o for o in self.views[dept]["options"] if o["option_id"] == p["option_id"]), None)
         return None
 
-    def earliest(self, dept, option, unit):
-        """Minute this unit can have this option done, after any other draft job it has. None: it cannot."""
+    def earliest(self, dept, option, unit, seen=frozenset(), own_jobs=True):
+        """Minute this unit can have this option done: after its travel, after every need of the option is made
+        true by some draft job, and after any other draft job this unit has. None: it cannot."""
         row = next((u for u in option["available_units"] if u["unit"] == unit), None)
         if row is None or row["ready_at_minute"] is None:
             return None
-        busy = self.busy_job(dept, unit, option["option_id"])
-        if busy is None:
-            return row["ready_at_minute"]
-        if busy["option_id"] not in A.REMOTE_HOLD and any(g.startswith("manned:") for g in busy["gives"]):
-            return None                                  # it must stay where it holds
-        b_ready = next(u["ready_at_minute"] for u in busy["available_units"] if u["unit"] == unit)
-        gap = MOVE if busy["zone"] != option["zone"] else 0
-        return max(row["ready_at_minute"], b_ready + gap + option["work_minutes"])
+        seen = seen | {option["option_id"]}
+        start = row["ready_at_minute"] - option["work_minutes"]          # travel
+        for need in option["needs"]:
+            t = self.need_ready(need, seen)
+            if t is None:
+                return None
+            start = max(start, t)
+        busy = self.busy_job(dept, unit, option["option_id"]) if own_jobs else None
+        if busy is not None:
+            if busy["option_id"] not in A.REMOTE_HOLD and any(g.startswith("manned:") for g in busy["gives"]):
+                return None                              # it must stay where it holds
+            if busy["option_id"] in seen:
+                return None
+            b_done = self.earliest(dept, busy, unit, seen, own_jobs=False)   # the other job comes first
+            if b_done is None:
+                return None
+            start = max(start, b_done + (MOVE if busy["zone"] != option["zone"] else 0))
+        return start + option["work_minutes"]
+
+    def book(self, dept, option_id, unit):
+        """A promised job replaces the draft job of its group, so later promises see the unit as busy."""
+        group = A._opt(self.views[dept], option_id)["group"]
+        keep = [p for p in self.working.get(dept, []) if A._opt(self.views[dept], p["option_id"])["group"] != group]
+        self.working[dept] = [{"option_id": option_id, "unit": unit, "main_reason": "other", "reason": "promised"}] + keep
+
+    def need_ready(self, cond, seen):
+        """Earliest minute some draft job makes this condition true. None if no draft job does."""
+        best = None
+        for d, picks in self.working.items():
+            for p in picks:
+                if p["option_id"] in seen:
+                    continue
+                o = next((x for x in self.views[d]["options"] if x["option_id"] == p["option_id"]), None)
+                if o is None or cond not in o["gives"]:
+                    continue
+                m = self.earliest(d, o, p["unit"], seen)
+                if m is not None and (best is None or m < best):
+                    best = m
+        return best
 
     def ways(self, dept, need):
         out = []
@@ -291,16 +324,14 @@ def code_answer(req, ways, why):
 
 
 def round2(t, asker, req, ai_ok):
-    """Returns (answer dict, by_ai)."""
+    """Returns (answer dict or None, why): None means code answers later, in order, by the backup rule."""
     dept, ways = req["to"], t.ways(req["to"], req["need"])
     if not ways:
-        return {"answer": "no", "option_id": "", "unit": "", "minute": 0,
-                "text": f"No free unit in {DEPT_NAMES[dept]} can give {say_need(req['need'])}."}, False
+        return None, "no way"
     if not ai_ok or dept in t.notes:
-        why = t.notes.get(dept) or "AI not used for talking"
-        return code_answer(req, ways, f"AI not used: {why}"), False
+        return None, f"AI not used: {t.notes.get(dept) or 'AI not used for talking'}"
     if not t.take(keep=KEEP_FOR_FINAL):
-        return code_answer(req, ways, "no AI calls left for answers"), False
+        return None, "no AI calls left for answers"
     user = json.dumps({**t.views[dept], "your_draft": [{"option_id": p["option_id"], "unit": p["unit"]}
                                                        for p in t.drafts.get(dept, [])],
                        "request": {"from": DEPT_NAMES[asker], "need": req["need"],
@@ -314,8 +345,8 @@ def round2(t, asker, req, ai_ok):
             raise ValueError("bad answer")
     a, note = t.ask(R2.format(dept=DEPT_NAMES[dept]), user, sch, check=check)
     if a is None:
-        return code_answer(req, ways, f"AI not used: {note}"), False
-    return a, True
+        return None, f"AI not used: {note}"
+    return a, ""
 
 
 # ---------- round 3 ----------
@@ -351,6 +382,7 @@ def converse(facts, times, warnings, rejected, changes, pool):
         if note:
             t.notes[d] = note
         looks[d], reqs[d] = lk, req
+    t.working = {d: list(p) for d, p in t.drafts.items()}
     for d in active:
         view = t.views[d]
         for p in t.drafts[d]:
@@ -378,15 +410,24 @@ def converse(facts, times, warnings, rejected, changes, pool):
     asked = [d for d in active if reqs[d]]
     r2 = {d: pool.submit(round2, t, d, reqs[d], ai_ok) for d in asked}
     answers = {}
-    for d in asked:
-        req, (ans, by_ai) = reqs[d], r2[d].result()
-        to = req["to"]
+    for d in asked:                                      # checked in order: each accepted promise books its unit
+        req, (ans, why_code) = reqs[d], r2[d].result()
+        to, by_ai = req["to"], ans is not None
+        if ans is None:
+            ways = t.ways(to, req["need"])
+            ans = code_answer(req, ways, why_code) if ways else {
+                "answer": "no", "option_id": "", "unit": "", "minute": 0,
+                "text": f"No free unit in {DEPT_NAMES[to]} can give {say_need(req['need'])}."}
         if ans["answer"] == "no":
             ok, why = (True if not by_ai else None), ""
             text = f"No. {ans['text']}"
         else:
+            late = ans["answer"] == "yes" and ans["minute"] > req["by_minute"]
+            if late:                                     # an honest "yes, but later" is a counter-offer
+                ans = {**ans, "answer": "counter"}
             ok, why = t.check_promise(to, req, ans)
-            word = "Yes" if ans["answer"] == "yes" else "Counter-offer"
+            word = "Yes" if ans["answer"] == "yes" else ("Counter-offer (said yes, but later than asked)" if late
+                                                         else "Counter-offer")
             text = (f"{word}: {unit_name(ans['unit'])} can give {say_need(req['need'])} by minute {ans['minute']}. "
                     f"{ans['text']}")
             if not ok:
@@ -394,6 +435,7 @@ def converse(facts, times, warnings, rejected, changes, pool):
             else:
                 t.promises.append({"from": to, "to": d, "need": req["need"], "option_id": ans["option_id"],
                                    "unit": ans["unit"], "minute": ans["minute"]})
+                t.book(to, ans["option_id"], ans["unit"])
         t.say(2, DEPT_NAMES[to], DEPT_NAMES[d], "answer", text, ok, by_ai)
         answers[d] = {"answer": ans["answer"], "text": plain(ans["text"]), "accepted_by_code": ok,
                       "why_rejected": why, "unit": unit_name(ans["unit"]) if ans.get("unit") else "",
