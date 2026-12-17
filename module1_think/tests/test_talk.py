@@ -336,13 +336,12 @@ class PromisesBookUnits(unittest.TestCase):
 
     def test_same_unit_cannot_be_promised_twice(self):
         eb, fire = self.two_asks()
-        p1 = {"answer": "yes", "option_id": "POL_HOLD", "unit": "police_1", "minute": 5, "text": "Team 1 holds."}
-        calls = []
-
-        def police_r2(view):
-            calls.append(1)
-            return p1 if len(calls) == 1 else {"answer": "yes", "option_id": "POL_CLEAR", "unit": "police_1",
-                                                 "minute": 7, "text": "Team 1 clears too."}
+        def police_r2(view):                                         # answers run in parallel: go by the request
+            if view["request"]["need"] == "manned:junction_1":
+                return {"answer": "yes", "option_id": "POL_HOLD", "unit": "police_1", "minute": 5,
+                        "text": "Team 1 holds."}
+            return {"answer": "yes", "option_id": "POL_CLEAR", "unit": "police_1", "minute": 7,
+                    "text": "Team 1 clears too."}
         s = Script(r1={"eb": eb, "fire_rescue": fire}, r2={"police": police_r2}, r3={"eb": eb_final("EB_SECTION")})
         _, log = run(s)
         ans = entries(log, kind="answer", **{"from": "Police"})

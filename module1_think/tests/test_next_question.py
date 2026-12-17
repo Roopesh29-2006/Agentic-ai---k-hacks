@@ -57,7 +57,8 @@ class IncidentType(unittest.TestCase):
     def test_tap_answers_from_area_plus_other(self):
         q = next_question([fact("place", "River View Road")])
         self.assertEqual(q.answers, {"Fire with flooding": "fire with flooding", "Fire": "fire",
-                                     "Something else": "other", "Don't know": "unknown"})
+                                     "Flood rescue": "flood rescue", "Something else": "other",
+                                     "Don't know": "unknown"})
 
     def test_other_asks_nothing_more(self):
         self.assertIsNone(next_question([fact("place", "River View Road"), fact("incident_type", "other", "question")]))

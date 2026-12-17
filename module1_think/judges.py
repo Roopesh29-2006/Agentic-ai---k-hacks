@@ -129,7 +129,9 @@ def safety(plan: Plan, facts, changes):
 
     def add(oid, kind, text):
         found.setdefault((oid, kind), (oid, text))     # first minute only, per step and hazard
-    fire_on = "fire" in str(fact(facts, "incident_type"))
+    incident = str(fact(facts, "incident_type")).lower()
+    fire_on = "fire" in incident
+    rescue_on = fire_on or incident == "flood rescue"            # people are inside a house to be brought out
     flood_on = fact(facts, HZ["flooded"]["when_fact"]) in HZ["flooded"]["deep"]
     confirmed = confirmed_from(steps)
     end = max((s.end for s in steps), default=0)
@@ -195,7 +197,7 @@ def safety(plan: Plan, facts, changes):
             if true_from(steps, out) != NEVER and true_from(steps, f"moved:{house}") == NEVER:
                 add(None, f"moved_{house}", f"People brought out of {house} are never taken to hospital.")
 
-    if fire_on and fact(facts, "people_inside") != "no":
+    if rescue_on and fact(facts, "people_inside") != "no":
         for house, out in HZ["people"].items():
             if true_from(steps, out) == NEVER:
                 add(None, house, f"Nobody brings the people out of {house}: they are left inside.")

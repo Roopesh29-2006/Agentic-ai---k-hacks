@@ -94,7 +94,8 @@ class Talk:
         self.drafts, self.finals, self.notes = {}, {}, {}
         self.working = {}                                # drafts plus promised jobs: what promises are checked on
         self.promises = []                               # accepted promises, for binding in propose()
-        self.avail = A.available_gives(times, rejected, changes)
+        self.options = A.options_for(facts)               # only this incident's options
+        self.avail = A.available_gives(times, rejected, changes, facts)
         self.backup = {d: A.fallback_picks(v, "backup rule") for d, v in self.views.items() if v["options"]}
         self.plan_cache, self.planner_note = {}, None
 
@@ -120,8 +121,8 @@ class Talk:
 
     # --- facts for look-ups and promises ---
     def own_items(self, dept):
-        return sorted({o["zone"] for o in A.OPTIONS if o["department"] == dept}
-                      | {c for o in A.OPTIONS if o["department"] == dept for c in o["cuts"]})
+        return sorted({o["zone"] for o in self.options if o["department"] == dept}
+                      | {c for o in self.options if o["department"] == dept for c in o["cuts"]})
 
     def lookup_keys(self, dept):
         keys = sorted({f"travel_time {t.unit} {t.zone}" for t in self.times})
@@ -130,7 +131,7 @@ class Talk:
         return keys
 
     def dept_units(self, dept):
-        return sorted({u for o in A.OPTIONS if o["department"] == dept for u in o["units"]})
+        return sorted({u for o in self.options if o["department"] == dept for u in o["units"]})
 
     def busy_job(self, dept, unit, not_option=None):
         """The draft job (option row) this unit already has in its department, if any."""
@@ -303,7 +304,7 @@ class Talk:
         own = {n for o in view["options"] for n in o["needs"]}
         own |= {w["fix_need"] for w in view["warnings"] if w["fix_need"]}
         mine = {g for o in view["options"] for g in o["gives"]}
-        others = {g for o in A.OPTIONS if o["department"] != dept for g in o["gives"]}   # also if none is left
+        others = {g for o in self.options if o["department"] != dept for g in o["gives"]}   # also if none is left
         return sorted((own - mine) & others)
 
     def others_can_give(self, dept):
@@ -374,7 +375,7 @@ def round1(t, dept):
         req = None
     if req and req["need"] not in t.needs_from_others(dept):
         req = {**req, "dropped": "none of your options needs it"}
-    elif req and not any(req["need"] in o["gives"] for o in A.OPTIONS if o["department"] == req["to"]):
+    elif req and not any(req["need"] in o["gives"] for o in t.options if o["department"] == req["to"]):
         req = {**req, "dropped": f"{DEPT_NAMES[req['to']]} has no option that gives it"}
     return A.picks_list(answer), looks, req, None
 
