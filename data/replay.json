@@ -1,0 +1,2511 @@
+{
+ "status": "ok",
+ "plan": {
+  "status": "ok",
+  "steps": [
+   {
+    "option_id": "POL_CLEAR",
+    "department": "police",
+    "unit": "police_2",
+    "zone": "access_road",
+    "action": "Clear the access road",
+    "start": 3,
+    "end": 6,
+    "needs": [],
+    "gives": [
+     "clear:access_road"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for POL_CLEAR"
+   },
+   {
+    "option_id": "POL_HOLD",
+    "department": "police",
+    "unit": "police_1",
+    "zone": "junction_1",
+    "action": "Direct traffic at the junction by hand",
+    "start": 4,
+    "end": 5,
+    "needs": [],
+    "gives": [
+     "manned:junction_1"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for POL_HOLD"
+   },
+   {
+    "option_id": "FLD_DETOUR",
+    "department": "flood",
+    "unit": "pump_1",
+    "zone": "junction_1",
+    "action": "Check and mark a dry detour",
+    "start": 5,
+    "end": 9,
+    "needs": [],
+    "gives": [
+     "passable:ambulance_route"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for FLD_DETOUR"
+   },
+   {
+    "option_id": "EB_SECTION",
+    "department": "eb",
+    "unit": "eb_crew",
+    "zone": "section_1",
+    "action": "Cut only the section feeding the houses",
+    "start": 8,
+    "end": 14,
+    "needs": [
+     "manned:junction_1"
+    ],
+    "gives": [
+     "power_off:houses"
+    ],
+    "cuts": [
+     "section_1"
+    ],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for EB_SECTION"
+   },
+   {
+    "option_id": "EB_TEST",
+    "department": "eb",
+    "unit": "eb_tester",
+    "zone": "section_1",
+    "action": "Second person tests that the line is dead",
+    "start": 14,
+    "end": 17,
+    "needs": [
+     "power_off:houses"
+    ],
+    "gives": [
+     "power_confirmed:houses"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for EB_TEST"
+   },
+   {
+    "option_id": "FIRE_A",
+    "department": "fire_rescue",
+    "unit": "engine_1",
+    "zone": "house_a",
+    "action": "Put out the fire in house A",
+    "start": 17,
+    "end": 25,
+    "needs": [
+     "power_confirmed:houses",
+     "clear:access_road"
+    ],
+    "gives": [
+     "fire_out:house_a"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for FIRE_A"
+   },
+   {
+    "option_id": "RES_A",
+    "department": "fire_rescue",
+    "unit": "rescue_1",
+    "zone": "house_a",
+    "action": "Bring people out of house A",
+    "start": 25,
+    "end": 31,
+    "needs": [
+     "fire_out:house_a"
+    ],
+    "gives": [
+     "people_out:house_a"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for RES_A"
+   },
+   {
+    "option_id": "FIRE_B",
+    "department": "fire_rescue",
+    "unit": "engine_1",
+    "zone": "house_b",
+    "action": "Put out the fire in house B",
+    "start": 27,
+    "end": 33,
+    "needs": [
+     "power_confirmed:houses",
+     "clear:access_road"
+    ],
+    "gives": [
+     "fire_out:house_b"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for FIRE_B"
+   },
+   {
+    "option_id": "AMB_A",
+    "department": "fire_rescue",
+    "unit": "ambulance_1",
+    "zone": "house_a",
+    "action": "Take casualties from house A to hospital",
+    "start": 31,
+    "end": 34,
+    "needs": [
+     "people_out:house_a",
+     "passable:ambulance_route"
+    ],
+    "gives": [
+     "moved:house_a"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for AMB_A"
+   },
+   {
+    "option_id": "RES_B",
+    "department": "fire_rescue",
+    "unit": "rescue_1",
+    "zone": "house_b",
+    "action": "Bring people out of house B",
+    "start": 33,
+    "end": 37,
+    "needs": [
+     "fire_out:house_b"
+    ],
+    "gives": [
+     "people_out:house_b"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for RES_B"
+   },
+   {
+    "option_id": "AMB_B",
+    "department": "fire_rescue",
+    "unit": "ambulance_2",
+    "zone": "house_b",
+    "action": "Take casualties from house B to hospital",
+    "start": 37,
+    "end": 40,
+    "needs": [
+     "people_out:house_b",
+     "passable:ambulance_route"
+    ],
+    "gives": [
+     "moved:house_b"
+    ],
+    "cuts": [],
+    "route": [
+     "road_9",
+     "road_10"
+    ],
+    "reason": "Sample reason for AMB_B"
+   }
+  ],
+  "last_person_out": 37,
+  "worst_zone": "house_b",
+  "worst_wait": 37,
+  "problems": []
+ },
+ "verdicts": [
+  {
+   "judge": "safety",
+   "result": "pass",
+   "option_id": null,
+   "reason": "Nobody enters a live, burning or flooded zone."
+  },
+  {
+   "judge": "feasibility",
+   "result": "pass",
+   "option_id": null,
+   "reason": "Every unit exists and arrives in time."
+  },
+  {
+   "judge": "fairness",
+   "result": "pass",
+   "option_id": null,
+   "reason": "House B waits longest."
+  },
+  {
+   "judge": "data_trust",
+   "result": "warn",
+   "option_id": null,
+   "reason": "Number injured comes from one caller only."
+  },
+  {
+   "judge": "side_effects",
+   "result": "pass",
+   "option_id": null,
+   "reason": "The dark junction has police before the cut."
+  }
+ ],
+ "warnings": [
+  {
+   "option_id": "EB_SECTION",
+   "chain": [
+    "section_1",
+    "signals_1",
+    "junction_1",
+    "ambulance_route"
+   ],
+   "hurts": "ambulance_route",
+   "fix_need": "manned:junction_1",
+   "no_data": false,
+   "text": "This cut darkens the signals on the ambulance route."
+  }
+ ],
+ "arrivals": [
+  {
+   "option_id": "POL_CLEAR",
+   "unit": "police_2",
+   "planned": 3.0,
+   "simulated": 3.5
+  },
+  {
+   "option_id": "POL_HOLD",
+   "unit": "police_1",
+   "planned": 4.0,
+   "simulated": 4.5
+  },
+  {
+   "option_id": "FLD_DETOUR",
+   "unit": "pump_1",
+   "planned": 5.0,
+   "simulated": 5.5
+  },
+  {
+   "option_id": "EB_SECTION",
+   "unit": "eb_crew",
+   "planned": 8.0,
+   "simulated": 8.5
+  },
+  {
+   "option_id": "EB_TEST",
+   "unit": "eb_tester",
+   "planned": 6.0,
+   "simulated": 6.5
+  },
+  {
+   "option_id": "FIRE_A",
+   "unit": "engine_1",
+   "planned": 7.0,
+   "simulated": 7.5
+  },
+  {
+   "option_id": "RES_A",
+   "unit": "rescue_1",
+   "planned": 7.0,
+   "simulated": 7.5
+  },
+  {
+   "option_id": "FIRE_B",
+   "unit": "engine_1",
+   "planned": 7.0,
+   "simulated": 7.5
+  },
+  {
+   "option_id": "AMB_A",
+   "unit": "ambulance_1",
+   "planned": 9.0,
+   "simulated": 9.5
+  },
+  {
+   "option_id": "RES_B",
+   "unit": "rescue_1",
+   "planned": 7.0,
+   "simulated": 7.5
+  },
+  {
+   "option_id": "AMB_B",
+   "unit": "ambulance_2",
+   "planned": 10.0,
+   "simulated": 10.5
+  }
+ ],
+ "tries": 2,
+ "history": [
+  {
+   "try": 1,
+   "proposals": [
+    {
+     "option_id": "POL_HOLD",
+     "department": "police",
+     "action": "Direct traffic at the junction by hand",
+     "unit": "police_1",
+     "zone": "junction_1",
+     "minutes": 1,
+     "needs": [],
+     "gives": [
+      "manned:junction_1"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for POL_HOLD"
+    },
+    {
+     "option_id": "POL_CLEAR",
+     "department": "police",
+     "action": "Clear the access road",
+     "unit": "police_2",
+     "zone": "access_road",
+     "minutes": 3,
+     "needs": [],
+     "gives": [
+      "clear:access_road"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for POL_CLEAR"
+    },
+    {
+     "option_id": "EB_WHOLE",
+     "department": "eb",
+     "action": "Cut the whole feeder from the control room",
+     "unit": "eb_control",
+     "zone": "feeder_1",
+     "minutes": 1,
+     "needs": [
+      "manned:junction_1"
+     ],
+     "gives": [
+      "power_off:houses"
+     ],
+     "cuts": [
+      "feeder_1"
+     ],
+     "reason": "Sample reason for EB_WHOLE"
+    },
+    {
+     "option_id": "EB_TEST",
+     "department": "eb",
+     "action": "Second person tests that the line is dead",
+     "unit": "eb_tester",
+     "zone": "section_1",
+     "minutes": 3,
+     "needs": [
+      "power_off:houses"
+     ],
+     "gives": [
+      "power_confirmed:houses"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for EB_TEST"
+    },
+    {
+     "option_id": "FIRE_A",
+     "department": "fire_rescue",
+     "action": "Put out the fire in house A",
+     "unit": "engine_1",
+     "zone": "house_a",
+     "minutes": 8,
+     "needs": [
+      "power_confirmed:houses",
+      "clear:access_road"
+     ],
+     "gives": [
+      "fire_out:house_a"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for FIRE_A"
+    },
+    {
+     "option_id": "FIRE_B",
+     "department": "fire_rescue",
+     "action": "Put out the fire in house B",
+     "unit": "engine_1",
+     "zone": "house_b",
+     "minutes": 6,
+     "needs": [
+      "power_confirmed:houses",
+      "clear:access_road"
+     ],
+     "gives": [
+      "fire_out:house_b"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for FIRE_B"
+    },
+    {
+     "option_id": "RES_A",
+     "department": "fire_rescue",
+     "action": "Bring people out of house A",
+     "unit": "rescue_1",
+     "zone": "house_a",
+     "minutes": 6,
+     "needs": [
+      "fire_out:house_a"
+     ],
+     "gives": [
+      "people_out:house_a"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for RES_A"
+    },
+    {
+     "option_id": "RES_B",
+     "department": "fire_rescue",
+     "action": "Bring people out of house B",
+     "unit": "rescue_1",
+     "zone": "house_b",
+     "minutes": 4,
+     "needs": [
+      "fire_out:house_b"
+     ],
+     "gives": [
+      "people_out:house_b"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for RES_B"
+    },
+    {
+     "option_id": "FLD_DETOUR",
+     "department": "flood",
+     "action": "Check and mark a dry detour",
+     "unit": "pump_1",
+     "zone": "junction_1",
+     "minutes": 4,
+     "needs": [],
+     "gives": [
+      "passable:ambulance_route"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for FLD_DETOUR"
+    },
+    {
+     "option_id": "AMB_A",
+     "department": "fire_rescue",
+     "action": "Take casualties from house A to hospital",
+     "unit": "ambulance_1",
+     "zone": "house_a",
+     "minutes": 3,
+     "needs": [
+      "people_out:house_a",
+      "passable:ambulance_route"
+     ],
+     "gives": [
+      "moved:house_a"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for AMB_A"
+    },
+    {
+     "option_id": "AMB_B",
+     "department": "fire_rescue",
+     "action": "Take casualties from house B to hospital",
+     "unit": "ambulance_2",
+     "zone": "house_b",
+     "minutes": 3,
+     "needs": [
+      "people_out:house_b",
+      "passable:ambulance_route"
+     ],
+     "gives": [
+      "moved:house_b"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for AMB_B"
+    }
+   ],
+   "warnings": [
+    {
+     "option_id": "EB_WHOLE",
+     "chain": [
+      "feeder_1",
+      "hospital_1",
+      "ventilators"
+     ],
+     "hurts": "hospital_1",
+     "fix_need": "backup_confirmed:hospital_1",
+     "no_data": false,
+     "text": "This cut also powers down River Hospital. Is its backup confirmed?"
+    },
+    {
+     "option_id": "EB_WHOLE",
+     "chain": [
+      "feeder_1",
+      "section_1",
+      "signals_1",
+      "junction_1",
+      "ambulance_route"
+     ],
+     "hurts": "ambulance_route",
+     "fix_need": "manned:junction_1",
+     "no_data": false,
+     "text": "This cut darkens the signals on the ambulance route."
+    }
+   ],
+   "plan": {
+    "status": "ok",
+    "steps": [
+     {
+      "option_id": "POL_CLEAR",
+      "department": "police",
+      "unit": "police_2",
+      "zone": "access_road",
+      "action": "Clear the access road",
+      "start": 3,
+      "end": 6,
+      "needs": [],
+      "gives": [
+       "clear:access_road"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for POL_CLEAR"
+     },
+     {
+      "option_id": "POL_HOLD",
+      "department": "police",
+      "unit": "police_1",
+      "zone": "junction_1",
+      "action": "Direct traffic at the junction by hand",
+      "start": 4,
+      "end": 5,
+      "needs": [],
+      "gives": [
+       "manned:junction_1"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for POL_HOLD"
+     },
+     {
+      "option_id": "EB_WHOLE",
+      "department": "eb",
+      "unit": "eb_control",
+      "zone": "feeder_1",
+      "action": "Cut the whole feeder from the control room",
+      "start": 5,
+      "end": 6,
+      "needs": [
+       "manned:junction_1"
+      ],
+      "gives": [
+       "power_off:houses"
+      ],
+      "cuts": [
+       "feeder_1"
+      ],
+      "route": [],
+      "reason": "Sample reason for EB_WHOLE"
+     },
+     {
+      "option_id": "FLD_DETOUR",
+      "department": "flood",
+      "unit": "pump_1",
+      "zone": "junction_1",
+      "action": "Check and mark a dry detour",
+      "start": 5,
+      "end": 9,
+      "needs": [],
+      "gives": [
+       "passable:ambulance_route"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for FLD_DETOUR"
+     },
+     {
+      "option_id": "EB_TEST",
+      "department": "eb",
+      "unit": "eb_tester",
+      "zone": "section_1",
+      "action": "Second person tests that the line is dead",
+      "start": 6,
+      "end": 9,
+      "needs": [
+       "power_off:houses"
+      ],
+      "gives": [
+       "power_confirmed:houses"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for EB_TEST"
+     },
+     {
+      "option_id": "FIRE_A",
+      "department": "fire_rescue",
+      "unit": "engine_1",
+      "zone": "house_a",
+      "action": "Put out the fire in house A",
+      "start": 9,
+      "end": 17,
+      "needs": [
+       "power_confirmed:houses",
+       "clear:access_road"
+      ],
+      "gives": [
+       "fire_out:house_a"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for FIRE_A"
+     },
+     {
+      "option_id": "RES_A",
+      "department": "fire_rescue",
+      "unit": "rescue_1",
+      "zone": "house_a",
+      "action": "Bring people out of house A",
+      "start": 17,
+      "end": 23,
+      "needs": [
+       "fire_out:house_a"
+      ],
+      "gives": [
+       "people_out:house_a"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for RES_A"
+     },
+     {
+      "option_id": "FIRE_B",
+      "department": "fire_rescue",
+      "unit": "engine_1",
+      "zone": "house_b",
+      "action": "Put out the fire in house B",
+      "start": 19,
+      "end": 25,
+      "needs": [
+       "power_confirmed:houses",
+       "clear:access_road"
+      ],
+      "gives": [
+       "fire_out:house_b"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for FIRE_B"
+     },
+     {
+      "option_id": "AMB_A",
+      "department": "fire_rescue",
+      "unit": "ambulance_1",
+      "zone": "house_a",
+      "action": "Take casualties from house A to hospital",
+      "start": 23,
+      "end": 26,
+      "needs": [
+       "people_out:house_a",
+       "passable:ambulance_route"
+      ],
+      "gives": [
+       "moved:house_a"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for AMB_A"
+     },
+     {
+      "option_id": "RES_B",
+      "department": "fire_rescue",
+      "unit": "rescue_1",
+      "zone": "house_b",
+      "action": "Bring people out of house B",
+      "start": 25,
+      "end": 29,
+      "needs": [
+       "fire_out:house_b"
+      ],
+      "gives": [
+       "people_out:house_b"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for RES_B"
+     },
+     {
+      "option_id": "AMB_B",
+      "department": "fire_rescue",
+      "unit": "ambulance_2",
+      "zone": "house_b",
+      "action": "Take casualties from house B to hospital",
+      "start": 29,
+      "end": 32,
+      "needs": [
+       "people_out:house_b",
+       "passable:ambulance_route"
+      ],
+      "gives": [
+       "moved:house_b"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for AMB_B"
+     }
+    ],
+    "last_person_out": 29,
+    "worst_zone": "house_b",
+    "worst_wait": 29,
+    "problems": []
+   },
+   "arrivals": [
+    {
+     "option_id": "POL_CLEAR",
+     "unit": "police_2",
+     "planned": 3.0,
+     "simulated": 3.5
+    },
+    {
+     "option_id": "POL_HOLD",
+     "unit": "police_1",
+     "planned": 4.0,
+     "simulated": 4.5
+    },
+    {
+     "option_id": "FLD_DETOUR",
+     "unit": "pump_1",
+     "planned": 5.0,
+     "simulated": 5.5
+    },
+    {
+     "option_id": "EB_SECTION",
+     "unit": "eb_crew",
+     "planned": 8.0,
+     "simulated": 8.5
+    },
+    {
+     "option_id": "EB_TEST",
+     "unit": "eb_tester",
+     "planned": 6.0,
+     "simulated": 6.5
+    },
+    {
+     "option_id": "FIRE_A",
+     "unit": "engine_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "RES_A",
+     "unit": "rescue_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "FIRE_B",
+     "unit": "engine_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "AMB_A",
+     "unit": "ambulance_1",
+     "planned": 9.0,
+     "simulated": 9.5
+    },
+    {
+     "option_id": "RES_B",
+     "unit": "rescue_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "AMB_B",
+     "unit": "ambulance_2",
+     "planned": 10.0,
+     "simulated": 10.5
+    }
+   ],
+   "verdicts": [
+    {
+     "judge": "safety",
+     "result": "block",
+     "option_id": "EB_WHOLE",
+     "reason": "It cuts power to a hospital whose backup is not confirmed."
+    },
+    {
+     "judge": "feasibility",
+     "result": "pass",
+     "option_id": null,
+     "reason": "Sample pass."
+    },
+    {
+     "judge": "fairness",
+     "result": "pass",
+     "option_id": null,
+     "reason": "Sample pass."
+    },
+    {
+     "judge": "data_trust",
+     "result": "pass",
+     "option_id": null,
+     "reason": "Sample pass."
+    },
+    {
+     "judge": "side_effects",
+     "result": "pass",
+     "option_id": null,
+     "reason": "Sample pass."
+    }
+   ],
+   "rejected_before": [],
+   "fix_notes": [
+    "EB_WHOLE: no step can make 'backup_confirmed:hospital_1' true, left for the judges to decide",
+    "EB_WHOLE now waits for 'manned:junction_1' because: This cut darkens the signals on the ambulance route."
+   ]
+  },
+  {
+   "try": 2,
+   "proposals": [
+    {
+     "option_id": "POL_HOLD",
+     "department": "police",
+     "action": "Direct traffic at the junction by hand",
+     "unit": "police_1",
+     "zone": "junction_1",
+     "minutes": 1,
+     "needs": [],
+     "gives": [
+      "manned:junction_1"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for POL_HOLD"
+    },
+    {
+     "option_id": "POL_CLEAR",
+     "department": "police",
+     "action": "Clear the access road",
+     "unit": "police_2",
+     "zone": "access_road",
+     "minutes": 3,
+     "needs": [],
+     "gives": [
+      "clear:access_road"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for POL_CLEAR"
+    },
+    {
+     "option_id": "EB_SECTION",
+     "department": "eb",
+     "action": "Cut only the section feeding the houses",
+     "unit": "eb_crew",
+     "zone": "section_1",
+     "minutes": 6,
+     "needs": [
+      "manned:junction_1"
+     ],
+     "gives": [
+      "power_off:houses"
+     ],
+     "cuts": [
+      "section_1"
+     ],
+     "reason": "Sample reason for EB_SECTION"
+    },
+    {
+     "option_id": "EB_TEST",
+     "department": "eb",
+     "action": "Second person tests that the line is dead",
+     "unit": "eb_tester",
+     "zone": "section_1",
+     "minutes": 3,
+     "needs": [
+      "power_off:houses"
+     ],
+     "gives": [
+      "power_confirmed:houses"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for EB_TEST"
+    },
+    {
+     "option_id": "FIRE_A",
+     "department": "fire_rescue",
+     "action": "Put out the fire in house A",
+     "unit": "engine_1",
+     "zone": "house_a",
+     "minutes": 8,
+     "needs": [
+      "power_confirmed:houses",
+      "clear:access_road"
+     ],
+     "gives": [
+      "fire_out:house_a"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for FIRE_A"
+    },
+    {
+     "option_id": "FIRE_B",
+     "department": "fire_rescue",
+     "action": "Put out the fire in house B",
+     "unit": "engine_1",
+     "zone": "house_b",
+     "minutes": 6,
+     "needs": [
+      "power_confirmed:houses",
+      "clear:access_road"
+     ],
+     "gives": [
+      "fire_out:house_b"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for FIRE_B"
+    },
+    {
+     "option_id": "RES_A",
+     "department": "fire_rescue",
+     "action": "Bring people out of house A",
+     "unit": "rescue_1",
+     "zone": "house_a",
+     "minutes": 6,
+     "needs": [
+      "fire_out:house_a"
+     ],
+     "gives": [
+      "people_out:house_a"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for RES_A"
+    },
+    {
+     "option_id": "RES_B",
+     "department": "fire_rescue",
+     "action": "Bring people out of house B",
+     "unit": "rescue_1",
+     "zone": "house_b",
+     "minutes": 4,
+     "needs": [
+      "fire_out:house_b"
+     ],
+     "gives": [
+      "people_out:house_b"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for RES_B"
+    },
+    {
+     "option_id": "FLD_DETOUR",
+     "department": "flood",
+     "action": "Check and mark a dry detour",
+     "unit": "pump_1",
+     "zone": "junction_1",
+     "minutes": 4,
+     "needs": [],
+     "gives": [
+      "passable:ambulance_route"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for FLD_DETOUR"
+    },
+    {
+     "option_id": "AMB_A",
+     "department": "fire_rescue",
+     "action": "Take casualties from house A to hospital",
+     "unit": "ambulance_1",
+     "zone": "house_a",
+     "minutes": 3,
+     "needs": [
+      "people_out:house_a",
+      "passable:ambulance_route"
+     ],
+     "gives": [
+      "moved:house_a"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for AMB_A"
+    },
+    {
+     "option_id": "AMB_B",
+     "department": "fire_rescue",
+     "action": "Take casualties from house B to hospital",
+     "unit": "ambulance_2",
+     "zone": "house_b",
+     "minutes": 3,
+     "needs": [
+      "people_out:house_b",
+      "passable:ambulance_route"
+     ],
+     "gives": [
+      "moved:house_b"
+     ],
+     "cuts": [],
+     "reason": "Sample reason for AMB_B"
+    }
+   ],
+   "warnings": [
+    {
+     "option_id": "EB_SECTION",
+     "chain": [
+      "section_1",
+      "signals_1",
+      "junction_1",
+      "ambulance_route"
+     ],
+     "hurts": "ambulance_route",
+     "fix_need": "manned:junction_1",
+     "no_data": false,
+     "text": "This cut darkens the signals on the ambulance route."
+    }
+   ],
+   "plan": {
+    "status": "ok",
+    "steps": [
+     {
+      "option_id": "POL_CLEAR",
+      "department": "police",
+      "unit": "police_2",
+      "zone": "access_road",
+      "action": "Clear the access road",
+      "start": 3,
+      "end": 6,
+      "needs": [],
+      "gives": [
+       "clear:access_road"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for POL_CLEAR"
+     },
+     {
+      "option_id": "POL_HOLD",
+      "department": "police",
+      "unit": "police_1",
+      "zone": "junction_1",
+      "action": "Direct traffic at the junction by hand",
+      "start": 4,
+      "end": 5,
+      "needs": [],
+      "gives": [
+       "manned:junction_1"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for POL_HOLD"
+     },
+     {
+      "option_id": "FLD_DETOUR",
+      "department": "flood",
+      "unit": "pump_1",
+      "zone": "junction_1",
+      "action": "Check and mark a dry detour",
+      "start": 5,
+      "end": 9,
+      "needs": [],
+      "gives": [
+       "passable:ambulance_route"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for FLD_DETOUR"
+     },
+     {
+      "option_id": "EB_SECTION",
+      "department": "eb",
+      "unit": "eb_crew",
+      "zone": "section_1",
+      "action": "Cut only the section feeding the houses",
+      "start": 8,
+      "end": 14,
+      "needs": [
+       "manned:junction_1"
+      ],
+      "gives": [
+       "power_off:houses"
+      ],
+      "cuts": [
+       "section_1"
+      ],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for EB_SECTION"
+     },
+     {
+      "option_id": "EB_TEST",
+      "department": "eb",
+      "unit": "eb_tester",
+      "zone": "section_1",
+      "action": "Second person tests that the line is dead",
+      "start": 14,
+      "end": 17,
+      "needs": [
+       "power_off:houses"
+      ],
+      "gives": [
+       "power_confirmed:houses"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for EB_TEST"
+     },
+     {
+      "option_id": "FIRE_A",
+      "department": "fire_rescue",
+      "unit": "engine_1",
+      "zone": "house_a",
+      "action": "Put out the fire in house A",
+      "start": 17,
+      "end": 25,
+      "needs": [
+       "power_confirmed:houses",
+       "clear:access_road"
+      ],
+      "gives": [
+       "fire_out:house_a"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for FIRE_A"
+     },
+     {
+      "option_id": "RES_A",
+      "department": "fire_rescue",
+      "unit": "rescue_1",
+      "zone": "house_a",
+      "action": "Bring people out of house A",
+      "start": 25,
+      "end": 31,
+      "needs": [
+       "fire_out:house_a"
+      ],
+      "gives": [
+       "people_out:house_a"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for RES_A"
+     },
+     {
+      "option_id": "FIRE_B",
+      "department": "fire_rescue",
+      "unit": "engine_1",
+      "zone": "house_b",
+      "action": "Put out the fire in house B",
+      "start": 27,
+      "end": 33,
+      "needs": [
+       "power_confirmed:houses",
+       "clear:access_road"
+      ],
+      "gives": [
+       "fire_out:house_b"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for FIRE_B"
+     },
+     {
+      "option_id": "AMB_A",
+      "department": "fire_rescue",
+      "unit": "ambulance_1",
+      "zone": "house_a",
+      "action": "Take casualties from house A to hospital",
+      "start": 31,
+      "end": 34,
+      "needs": [
+       "people_out:house_a",
+       "passable:ambulance_route"
+      ],
+      "gives": [
+       "moved:house_a"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for AMB_A"
+     },
+     {
+      "option_id": "RES_B",
+      "department": "fire_rescue",
+      "unit": "rescue_1",
+      "zone": "house_b",
+      "action": "Bring people out of house B",
+      "start": 33,
+      "end": 37,
+      "needs": [
+       "fire_out:house_b"
+      ],
+      "gives": [
+       "people_out:house_b"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for RES_B"
+     },
+     {
+      "option_id": "AMB_B",
+      "department": "fire_rescue",
+      "unit": "ambulance_2",
+      "zone": "house_b",
+      "action": "Take casualties from house B to hospital",
+      "start": 37,
+      "end": 40,
+      "needs": [
+       "people_out:house_b",
+       "passable:ambulance_route"
+      ],
+      "gives": [
+       "moved:house_b"
+      ],
+      "cuts": [],
+      "route": [
+       "road_9",
+       "road_10"
+      ],
+      "reason": "Sample reason for AMB_B"
+     }
+    ],
+    "last_person_out": 37,
+    "worst_zone": "house_b",
+    "worst_wait": 37,
+    "problems": []
+   },
+   "arrivals": [
+    {
+     "option_id": "POL_CLEAR",
+     "unit": "police_2",
+     "planned": 3.0,
+     "simulated": 3.5
+    },
+    {
+     "option_id": "POL_HOLD",
+     "unit": "police_1",
+     "planned": 4.0,
+     "simulated": 4.5
+    },
+    {
+     "option_id": "FLD_DETOUR",
+     "unit": "pump_1",
+     "planned": 5.0,
+     "simulated": 5.5
+    },
+    {
+     "option_id": "EB_SECTION",
+     "unit": "eb_crew",
+     "planned": 8.0,
+     "simulated": 8.5
+    },
+    {
+     "option_id": "EB_TEST",
+     "unit": "eb_tester",
+     "planned": 6.0,
+     "simulated": 6.5
+    },
+    {
+     "option_id": "FIRE_A",
+     "unit": "engine_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "RES_A",
+     "unit": "rescue_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "FIRE_B",
+     "unit": "engine_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "AMB_A",
+     "unit": "ambulance_1",
+     "planned": 9.0,
+     "simulated": 9.5
+    },
+    {
+     "option_id": "RES_B",
+     "unit": "rescue_1",
+     "planned": 7.0,
+     "simulated": 7.5
+    },
+    {
+     "option_id": "AMB_B",
+     "unit": "ambulance_2",
+     "planned": 10.0,
+     "simulated": 10.5
+    }
+   ],
+   "verdicts": [
+    {
+     "judge": "safety",
+     "result": "pass",
+     "option_id": null,
+     "reason": "Nobody enters a live, burning or flooded zone."
+    },
+    {
+     "judge": "feasibility",
+     "result": "pass",
+     "option_id": null,
+     "reason": "Every unit exists and arrives in time."
+    },
+    {
+     "judge": "fairness",
+     "result": "pass",
+     "option_id": null,
+     "reason": "House B waits longest."
+    },
+    {
+     "judge": "data_trust",
+     "result": "warn",
+     "option_id": null,
+     "reason": "Number injured comes from one caller only."
+    },
+    {
+     "judge": "side_effects",
+     "result": "pass",
+     "option_id": null,
+     "reason": "The dark junction has police before the cut."
+    }
+   ],
+   "rejected_before": [
+    "EB_WHOLE"
+   ],
+   "fix_notes": []
+  }
+ ],
+ "rejected": [
+  "EB_WHOLE"
+ ],
+ "hold": [],
+ "notices": [
+  "Sample answers (not real) were used for: arrival check, knock-on check, safety review, department proposals, travel times"
+ ],
+ "samples_used": [
+  "confirm_run",
+  "find_cascades",
+  "judge",
+  "propose",
+  "travel_times"
+ ],
+ "facts": [
+  {
+   "name": "supported",
+   "value": "yes",
+   "source": "area check",
+   "second_source": null,
+   "time": "21:00",
+   "label": "High",
+   "estimated": false
+  },
+  {
+   "name": "incident_type",
+   "value": "fire with flooding",
+   "source": "caller",
+   "second_source": "second caller",
+   "time": "21:00",
+   "label": "High",
+   "estimated": false
+  },
+  {
+   "name": "place",
+   "value": "houses near River Road",
+   "source": "caller",
+   "second_source": "second caller",
+   "time": "21:00",
+   "label": "High",
+   "estimated": false
+  },
+  {
+   "name": "people_inside",
+   "value": "yes",
+   "source": "caller",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Medium",
+   "estimated": false
+  },
+  {
+   "name": "injured",
+   "value": 7,
+   "source": "caller",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Medium",
+   "estimated": false
+  },
+  {
+   "name": "power_line",
+   "value": "live",
+   "source": "caller",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Medium",
+   "estimated": false
+  },
+  {
+   "name": "hospital_on_line",
+   "value": "yes",
+   "source": "form",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Medium",
+   "estimated": false
+  },
+  {
+   "name": "hospital_backup",
+   "value": "unknown",
+   "source": "question",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Low",
+   "estimated": false
+  },
+  {
+   "name": "water_depth",
+   "value": "knee",
+   "source": "caller",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Medium",
+   "estimated": false
+  },
+  {
+   "name": "closed_roads",
+   "value": [
+    "road_1",
+    "road_2",
+    "road_3",
+    "road_4",
+    "road_5",
+    "road_6",
+    "road_7",
+    "road_8"
+   ],
+   "source": "form",
+   "second_source": null,
+   "time": "21:00",
+   "label": "Medium",
+   "estimated": false
+  }
+ ],
+ "closed_roads": [
+  "road_1",
+  "road_2",
+  "road_3",
+  "road_4",
+  "road_5",
+  "road_6",
+  "road_7",
+  "road_8"
+ ],
+ "dark_junctions": [],
+ "operator": "Replay operator",
+ "log": [
+  {
+   "time": "14:29:28",
+   "who": "police",
+   "step": "try 1: propose",
+   "decision": "POL_HOLD",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Direct traffic at the junction by hand"
+   ],
+   "result": "Sample reason for POL_HOLD"
+  },
+  {
+   "time": "14:29:28",
+   "who": "police",
+   "step": "try 1: propose",
+   "decision": "POL_CLEAR",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Clear the access road"
+   ],
+   "result": "Sample reason for POL_CLEAR"
+  },
+  {
+   "time": "14:29:28",
+   "who": "eb",
+   "step": "try 1: propose",
+   "decision": "EB_WHOLE",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Cut the whole feeder from the control room"
+   ],
+   "result": "Sample reason for EB_WHOLE"
+  },
+  {
+   "time": "14:29:28",
+   "who": "eb",
+   "step": "try 1: propose",
+   "decision": "EB_TEST",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Second person tests that the line is dead"
+   ],
+   "result": "Sample reason for EB_TEST"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 1: propose",
+   "decision": "FIRE_A",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Put out the fire in house A"
+   ],
+   "result": "Sample reason for FIRE_A"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 1: propose",
+   "decision": "FIRE_B",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Put out the fire in house B"
+   ],
+   "result": "Sample reason for FIRE_B"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 1: propose",
+   "decision": "RES_A",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Bring people out of house A"
+   ],
+   "result": "Sample reason for RES_A"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 1: propose",
+   "decision": "RES_B",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Bring people out of house B"
+   ],
+   "result": "Sample reason for RES_B"
+  },
+  {
+   "time": "14:29:28",
+   "who": "flood",
+   "step": "try 1: propose",
+   "decision": "FLD_DETOUR",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Check and mark a dry detour"
+   ],
+   "result": "Sample reason for FLD_DETOUR"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 1: propose",
+   "decision": "AMB_A",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Take casualties from house A to hospital"
+   ],
+   "result": "Sample reason for AMB_A"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 1: propose",
+   "decision": "AMB_B",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Take casualties from house B to hospital"
+   ],
+   "result": "Sample reason for AMB_B"
+  },
+  {
+   "time": "14:29:28",
+   "who": "city check",
+   "step": "try 1: knock-on",
+   "decision": "EB_WHOLE",
+   "inputs": [
+    "feeder_1",
+    "hospital_1",
+    "ventilators"
+   ],
+   "options": [],
+   "result": "This cut also powers down River Hospital. Is its backup confirmed?"
+  },
+  {
+   "time": "14:29:28",
+   "who": "city check",
+   "step": "try 1: knock-on",
+   "decision": "EB_WHOLE",
+   "inputs": [
+    "feeder_1",
+    "section_1",
+    "signals_1",
+    "junction_1",
+    "ambulance_route"
+   ],
+   "options": [],
+   "result": "This cut darkens the signals on the ambulance route."
+  },
+  {
+   "time": "14:29:28",
+   "who": "planner",
+   "step": "try 1: order",
+   "decision": "ok",
+   "inputs": [
+    "POL_HOLD",
+    "POL_CLEAR",
+    "EB_WHOLE",
+    "EB_TEST",
+    "FIRE_A",
+    "FIRE_B",
+    "RES_A",
+    "RES_B",
+    "FLD_DETOUR",
+    "AMB_A",
+    "AMB_B"
+   ],
+   "options": [
+    "EB_WHOLE: no step can make 'backup_confirmed:hospital_1' true, left for the judges to decide",
+    "EB_WHOLE now waits for 'manned:junction_1' because: This cut darkens the signals on the ambulance route."
+   ],
+   "result": "last person out at minute 29"
+  },
+  {
+   "time": "14:29:28",
+   "who": "safety judge",
+   "step": "try 1: judge",
+   "decision": "block",
+   "inputs": [
+    "EB_WHOLE"
+   ],
+   "options": [],
+   "result": "It cuts power to a hospital whose backup is not confirmed."
+  },
+  {
+   "time": "14:29:28",
+   "who": "feasibility judge",
+   "step": "try 1: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "Sample pass."
+  },
+  {
+   "time": "14:29:28",
+   "who": "fairness judge",
+   "step": "try 1: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "Sample pass."
+  },
+  {
+   "time": "14:29:28",
+   "who": "data_trust judge",
+   "step": "try 1: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "Sample pass."
+  },
+  {
+   "time": "14:29:28",
+   "who": "side_effects judge",
+   "step": "try 1: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "Sample pass."
+  },
+  {
+   "time": "14:29:28",
+   "who": "planner",
+   "step": "try 1: reject",
+   "decision": "EB_WHOLE",
+   "inputs": [],
+   "options": [],
+   "result": "It cuts power to a hospital whose backup is not confirmed."
+  },
+  {
+   "time": "14:29:28",
+   "who": "police",
+   "step": "try 2: propose",
+   "decision": "POL_HOLD",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Direct traffic at the junction by hand"
+   ],
+   "result": "Sample reason for POL_HOLD"
+  },
+  {
+   "time": "14:29:28",
+   "who": "police",
+   "step": "try 2: propose",
+   "decision": "POL_CLEAR",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Clear the access road"
+   ],
+   "result": "Sample reason for POL_CLEAR"
+  },
+  {
+   "time": "14:29:28",
+   "who": "eb",
+   "step": "try 2: propose",
+   "decision": "EB_SECTION",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Cut only the section feeding the houses"
+   ],
+   "result": "Sample reason for EB_SECTION"
+  },
+  {
+   "time": "14:29:28",
+   "who": "eb",
+   "step": "try 2: propose",
+   "decision": "EB_TEST",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Second person tests that the line is dead"
+   ],
+   "result": "Sample reason for EB_TEST"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 2: propose",
+   "decision": "FIRE_A",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Put out the fire in house A"
+   ],
+   "result": "Sample reason for FIRE_A"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 2: propose",
+   "decision": "FIRE_B",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Put out the fire in house B"
+   ],
+   "result": "Sample reason for FIRE_B"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 2: propose",
+   "decision": "RES_A",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Bring people out of house A"
+   ],
+   "result": "Sample reason for RES_A"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 2: propose",
+   "decision": "RES_B",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Bring people out of house B"
+   ],
+   "result": "Sample reason for RES_B"
+  },
+  {
+   "time": "14:29:28",
+   "who": "flood",
+   "step": "try 2: propose",
+   "decision": "FLD_DETOUR",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Check and mark a dry detour"
+   ],
+   "result": "Sample reason for FLD_DETOUR"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 2: propose",
+   "decision": "AMB_A",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Take casualties from house A to hospital"
+   ],
+   "result": "Sample reason for AMB_A"
+  },
+  {
+   "time": "14:29:28",
+   "who": "fire_rescue",
+   "step": "try 2: propose",
+   "decision": "AMB_B",
+   "inputs": [
+    "supported=yes",
+    "incident_type=fire with flooding",
+    "place=houses near River Road",
+    "people_inside=yes",
+    "injured=7",
+    "power_line=live",
+    "hospital_on_line=yes",
+    "hospital_backup=unknown",
+    "water_depth=knee",
+    "closed_roads=['road_1', 'road_2', 'road_3', 'road_4', 'road_5', 'road_6', 'road_7', 'road_8']"
+   ],
+   "options": [
+    "Take casualties from house B to hospital"
+   ],
+   "result": "Sample reason for AMB_B"
+  },
+  {
+   "time": "14:29:28",
+   "who": "city check",
+   "step": "try 2: knock-on",
+   "decision": "EB_SECTION",
+   "inputs": [
+    "section_1",
+    "signals_1",
+    "junction_1",
+    "ambulance_route"
+   ],
+   "options": [],
+   "result": "This cut darkens the signals on the ambulance route."
+  },
+  {
+   "time": "14:29:28",
+   "who": "planner",
+   "step": "try 2: order",
+   "decision": "ok",
+   "inputs": [
+    "POL_HOLD",
+    "POL_CLEAR",
+    "EB_SECTION",
+    "EB_TEST",
+    "FIRE_A",
+    "FIRE_B",
+    "RES_A",
+    "RES_B",
+    "FLD_DETOUR",
+    "AMB_A",
+    "AMB_B"
+   ],
+   "options": [],
+   "result": "last person out at minute 37"
+  },
+  {
+   "time": "14:29:28",
+   "who": "safety judge",
+   "step": "try 2: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "Nobody enters a live, burning or flooded zone."
+  },
+  {
+   "time": "14:29:28",
+   "who": "feasibility judge",
+   "step": "try 2: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "Every unit exists and arrives in time."
+  },
+  {
+   "time": "14:29:28",
+   "who": "fairness judge",
+   "step": "try 2: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "House B waits longest."
+  },
+  {
+   "time": "14:29:28",
+   "who": "data_trust judge",
+   "step": "try 2: judge",
+   "decision": "warn",
+   "inputs": [],
+   "options": [],
+   "result": "Number injured comes from one caller only."
+  },
+  {
+   "time": "14:29:28",
+   "who": "side_effects judge",
+   "step": "try 2: judge",
+   "decision": "pass",
+   "inputs": [],
+   "options": [],
+   "result": "The dark junction has police before the cut."
+  }
+ ],
+ "message": "Safe plan found on try 2.",
+ "compare": {
+  "ours": {
+   "unsafe_entries": 2,
+   "last_person_out": null,
+   "worst_wait": null
+  },
+  "alone": {
+   "unsafe_entries": 2,
+   "last_person_out": null,
+   "worst_wait": null
+  },
+  "alone_plan": {
+   "status": "ok",
+   "steps": [
+    {
+     "option_id": "POL_CLEAR",
+     "department": "police",
+     "unit": "police_2",
+     "zone": "access_road",
+     "action": "Clear the access road",
+     "start": 3,
+     "end": 6,
+     "needs": [],
+     "gives": [
+      "clear:access_road"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for POL_CLEAR"
+    },
+    {
+     "option_id": "POL_HOLD",
+     "department": "police",
+     "unit": "police_1",
+     "zone": "junction_1",
+     "action": "Direct traffic at the junction by hand",
+     "start": 4,
+     "end": 5,
+     "needs": [],
+     "gives": [
+      "manned:junction_1"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for POL_HOLD"
+    },
+    {
+     "option_id": "FLD_DETOUR",
+     "department": "flood",
+     "unit": "pump_1",
+     "zone": "junction_1",
+     "action": "Check and mark a dry detour",
+     "start": 5,
+     "end": 9,
+     "needs": [],
+     "gives": [
+      "passable:ambulance_route"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for FLD_DETOUR"
+    },
+    {
+     "option_id": "EB_SECTION",
+     "department": "eb",
+     "unit": "eb_crew",
+     "zone": "section_1",
+     "action": "Cut only the section feeding the houses",
+     "start": 8,
+     "end": 14,
+     "needs": [
+      "manned:junction_1"
+     ],
+     "gives": [
+      "power_off:houses"
+     ],
+     "cuts": [
+      "section_1"
+     ],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for EB_SECTION"
+    },
+    {
+     "option_id": "EB_TEST",
+     "department": "eb",
+     "unit": "eb_tester",
+     "zone": "section_1",
+     "action": "Second person tests that the line is dead",
+     "start": 14,
+     "end": 17,
+     "needs": [
+      "power_off:houses"
+     ],
+     "gives": [
+      "power_confirmed:houses"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for EB_TEST"
+    },
+    {
+     "option_id": "FIRE_A",
+     "department": "fire_rescue",
+     "unit": "engine_1",
+     "zone": "house_a",
+     "action": "Put out the fire in house A",
+     "start": 17,
+     "end": 25,
+     "needs": [
+      "power_confirmed:houses",
+      "clear:access_road"
+     ],
+     "gives": [
+      "fire_out:house_a"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for FIRE_A"
+    },
+    {
+     "option_id": "RES_A",
+     "department": "fire_rescue",
+     "unit": "rescue_1",
+     "zone": "house_a",
+     "action": "Bring people out of house A",
+     "start": 25,
+     "end": 31,
+     "needs": [
+      "fire_out:house_a"
+     ],
+     "gives": [
+      "people_out:house_a"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for RES_A"
+    },
+    {
+     "option_id": "FIRE_B",
+     "department": "fire_rescue",
+     "unit": "engine_1",
+     "zone": "house_b",
+     "action": "Put out the fire in house B",
+     "start": 27,
+     "end": 33,
+     "needs": [
+      "power_confirmed:houses",
+      "clear:access_road"
+     ],
+     "gives": [
+      "fire_out:house_b"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for FIRE_B"
+    },
+    {
+     "option_id": "AMB_A",
+     "department": "fire_rescue",
+     "unit": "ambulance_1",
+     "zone": "house_a",
+     "action": "Take casualties from house A to hospital",
+     "start": 31,
+     "end": 34,
+     "needs": [
+      "people_out:house_a",
+      "passable:ambulance_route"
+     ],
+     "gives": [
+      "moved:house_a"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for AMB_A"
+    },
+    {
+     "option_id": "RES_B",
+     "department": "fire_rescue",
+     "unit": "rescue_1",
+     "zone": "house_b",
+     "action": "Bring people out of house B",
+     "start": 33,
+     "end": 37,
+     "needs": [
+      "fire_out:house_b"
+     ],
+     "gives": [
+      "people_out:house_b"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for RES_B"
+    },
+    {
+     "option_id": "AMB_B",
+     "department": "fire_rescue",
+     "unit": "ambulance_2",
+     "zone": "house_b",
+     "action": "Take casualties from house B to hospital",
+     "start": 37,
+     "end": 40,
+     "needs": [
+      "people_out:house_b",
+      "passable:ambulance_route"
+     ],
+     "gives": [
+      "moved:house_b"
+     ],
+     "cuts": [],
+     "route": [
+      "road_9",
+      "road_10"
+     ],
+     "reason": "Sample reason for AMB_B"
+    }
+   ],
+   "last_person_out": 37,
+   "worst_zone": "house_b",
+   "worst_wait": 37,
+   "problems": []
+  },
+  "notes": [
+   "Comparison uses sample answers (not real) for: departments-alone plan, scoring, travel times"
+  ]
+ },
+ "saved_at": "2026-12-17 14:29",
+ "about": "Recorded run of the sample story. Uses sample answers wherever the notices say so."
+}

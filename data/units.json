@@ -2,51 +2,61 @@
  {
   "id": "police_1",
   "department": "police",
-  "name": "Traffic police team 1"
+  "name": "Traffic police team 1",
+  "waiting_point": "River Road junction, north corner"
  },
  {
   "id": "police_2",
   "department": "police",
-  "name": "Traffic police team 2"
+  "name": "Traffic police team 2",
+  "waiting_point": "River Road junction, north corner"
  },
  {
   "id": "eb_control",
   "department": "eb",
-  "name": "EB control room (remote)"
+  "name": "EB control room (remote)",
+  "waiting_point": "EB control room"
  },
  {
   "id": "eb_crew",
   "department": "eb",
-  "name": "EB field crew"
+  "name": "EB field crew",
+  "waiting_point": "EB depot, Market Street"
  },
  {
   "id": "eb_tester",
   "department": "eb",
-  "name": "Second EB tester"
+  "name": "Second EB tester",
+  "waiting_point": "EB depot, Market Street"
  },
  {
   "id": "engine_1",
   "department": "fire_rescue",
-  "name": "Fire engine 1"
+  "name": "Fire engine 1",
+  "waiting_point": "Fire station 1"
  },
  {
   "id": "rescue_1",
   "department": "fire_rescue",
-  "name": "Rescue team 1"
+  "name": "Rescue team 1",
+  "waiting_point": "Fire station 1"
  },
  {
   "id": "ambulance_1",
   "department": "fire_rescue",
-  "name": "Ambulance 1"
+  "name": "Ambulance 1",
+  "waiting_point": "River Hospital (made up) bay"
  },
  {
   "id": "ambulance_2",
   "department": "fire_rescue",
-  "name": "Ambulance 2"
+  "name": "Ambulance 2",
+  "waiting_point": "River Hospital (made up) bay"
  },
  {
   "id": "pump_1",
   "department": "flood",
-  "name": "Diesel pump crew"
+  "name": "Diesel pump crew",
+  "waiting_point": "Flood depot, Canal Road"
  }
 ]
