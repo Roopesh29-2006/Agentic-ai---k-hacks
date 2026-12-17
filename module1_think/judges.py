@@ -265,6 +265,10 @@ def side_effects(plan: Plan, warnings: list[CascadeWarning]):
                 if manned > s.start:
                     notes.append(f"{s.option_id} darkens {node} from minute {s.start} and no police hold it "
                                  + ("at all." if manned == NEVER else f"until minute {manned}."))
+    for s in plan.steps:                                 # a need the option normally has was dropped
+        missing = [n for n in OPTIONS.get(s.option_id, {}).get("needs", []) if n not in s.needs]
+        for n in missing:
+            notes.append(f"{s.option_id} goes ahead without '{n}' (no unit was available for it).")
     planned = {s.option_id for s in plan.steps}
     for w in warnings:
         if w.option_id in planned and w.no_data:

@@ -21,7 +21,8 @@ OPTIONS = json.loads((DATA / "options.json").read_text(encoding="utf-8"))
 ZONES = {z["id"]: z["name"] for z in json.loads((DATA / "zones.json").read_text(encoding="utf-8"))}
 UNITS = {u["id"]: u["name"] for u in json.loads((DATA / "units.json").read_text(encoding="utf-8"))}
 DEPARTMENTS = ["police", "eb", "fire_rescue", "flood"]
-GIVEN_BY_SOME_OPTION = {g for o in OPTIONS for g in o["gives"]}
+RULES = json.loads((DATA / "rules.json").read_text(encoding="utf-8"))
+SOFT_NEEDS = {r["need"] for r in RULES if not r["hard"] and r.get("need")}   # may be dropped, with a warning
 HIDDEN_FACTS = {"eb": {"hospital_on_line", "hospital_backup"}}     # EB hears about the hospital only via warnings
 MAIN_REASONS = ["fastest", "avoids_warning", "only_option_left", "only_unit_left", "other"]
 _pool = ThreadPoolExecutor(max_workers=4)
@@ -78,6 +79,13 @@ def _rejected_why(rejected, warnings):
     return {r: "; ".join(w.text for w in warnings if w.option_id == r) or "blocked by the judges" for r in rejected}
 
 
+def available_gives(times, rejected, changes):
+    """What the plan can still make true: gives of options that are not rejected and still have a unit."""
+    blocked = _blocked_units(changes)
+    return {g for o in OPTIONS if o["option_id"] not in rejected and _allowed_units(o, times, blocked)
+            for g in o["gives"]}
+
+
 def _ready(travel, work):
     return None if travel is None else int(round(travel)) + work
 
@@ -87,6 +95,12 @@ def agent_view(dept, facts, times, warnings, rejected, changes):
     blocked = _blocked_units(changes)
     mine = [o for o in OPTIONS if o["department"] == dept]
     live_warnings = [w for w in warnings if not _warning_answered(w, facts)]
+    avail = available_gives(times, rejected, changes)
+
+    def hit_text(w):
+        if w.fix_need and w.fix_need not in avail:
+            return f"{w.text} Fix '{w.fix_need}' is NOT possible: no available unit can give it."
+        return w.text
     options = []
     for o in mine:
         if o["option_id"] in rejected:
@@ -100,7 +114,7 @@ def agent_view(dept, facts, times, warnings, rejected, changes):
                         "zone": f'{o["zone"]} ({ZONES.get(o["zone"], o["zone"])})', "work_minutes": o["minutes"],
                         "ready_at_minute": unit_rows[0]["ready_at_minute"],
                         "needs": o["needs"], "gives": o["gives"], "cuts": o["cuts"],
-                        "warnings_hit": [w.text for w in live_warnings if _warning_hits(w, o)],
+                        "warnings_hit": [hit_text(w) for w in live_warnings if _warning_hits(w, o)],
                         "available_units": unit_rows})
     hidden = HIDDEN_FACTS.get(dept, set())
     return {
@@ -268,11 +282,21 @@ def _proposal(option_id, unit, reason):
                     cuts=list(o["cuts"]), reason=reason)
 
 
-def apply_warnings(p, view, facts, warnings):
-    """Returns the proposal to use, with fix_needs added, or another option of the group (rule C)."""
+def drop_soft_needs(p, avail):
+    """A soft need nobody available can give (e.g. no police to clear the road) is removed, and the reason says so.
+    The judge's side_effects warns about it."""
+    for need in [n for n in p.needs if n in SOFT_NEEDS and n not in avail]:
+        p.needs.remove(need)
+        p.reason += f" Code: need '{need}' removed because no available unit can give it; side effects will warn."
+    return p
+
+
+def apply_warnings(p, view, facts, warnings, avail):
+    """Returns the proposal to use, with fix_needs added, or another option of the group (rule C).
+    A fix_need counts only if an AVAILABLE unit can give it."""
     opt = next(o for o in OPTIONS if o["option_id"] == p.option_id)
     live = [w for w in warnings if _warning_hits(w, opt) and not _warning_answered(w, facts) and w.fix_need]
-    unfixable = [w for w in live if w.fix_need not in GIVEN_BY_SOME_OPTION]
+    unfixable = [w for w in live if w.fix_need not in avail]
     if unfixable:
         for alt in view["options"]:                      # rule C: try another option in the group
             if alt["group"] != opt["group"] or alt["option_id"] == p.option_id:
@@ -280,16 +304,17 @@ def apply_warnings(p, view, facts, warnings):
             alt_opt = next(o for o in OPTIONS if o["option_id"] == alt["option_id"])
             alt_live = [w for w in warnings if _warning_hits(w, alt_opt) and not _warning_answered(w, facts)
                         and w.fix_need]
-            if all(w.fix_need in GIVEN_BY_SOME_OPTION for w in alt_live):
-                why = "; ".join(f"no option can give {w.fix_need}" for w in unfixable)
+            if all(w.fix_need in avail for w in alt_live):
+                why = "; ".join(f"no available unit can give {w.fix_need}" for w in unfixable)
                 unit = alt["available_units"][0]["unit"]
                 q = _proposal(alt["option_id"], unit, f"Switched from {p.option_id} by code ({why}). "
                               + code_reason(view, alt["option_id"], unit))
-                return apply_warnings(q, view, facts, warnings)
+                return apply_warnings(q, view, facts, warnings, avail)
     for w in live:                                       # add each fix_need; unfixable ones stay for the planner
         if w.fix_need not in p.needs:
             p.needs.append(w.fix_need)
-            tail = "" if w.fix_need in GIVEN_BY_SOME_OPTION else " (no option gives this: planner must report it)"
+            tail = "" if w.fix_need in avail else \
+                " (no available unit can give this and no other option is left: planner must report it)"
             p.reason += f" Needs {w.fix_need} because: {w.text}{tail}"
     return p
 
@@ -315,6 +340,7 @@ def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWa
     rejected = list(rejected or [])
     LAST_RUN.clear()
     LAST_PICKS.clear()
+    avail = available_gives(times, rejected, changes)
     runs = [_pool.submit(run_agent, d, facts, times, warnings, rejected, changes) for d in DEPARTMENTS]
     out = []
     for fut in runs:
@@ -326,7 +352,8 @@ def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWa
                                "true": pick["main_reason"] != "other"
                                and reason_is_true(pick["main_reason"], view, pick["option_id"], pick["unit"])})
             p = _proposal(pick["option_id"], pick["unit"], finish_reason(view, pick))
-            p = apply_warnings(p, view, facts, warnings)
+            p = apply_warnings(p, view, facts, warnings, avail)
+            p = drop_soft_needs(p, avail)
             p = use_both_units(p, view, used)
             used.add(p.unit)
             if p.option_id not in rejected:
