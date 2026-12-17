@@ -6,6 +6,7 @@ saved in the fact's source so the operator can see them.
 """
 import re
 import time
+from difflib import SequenceMatcher
 from typing import Any, Optional
 
 from shared.shapes import Fact
@@ -20,6 +21,11 @@ NONE_WORDS = r"\b(nobody|no one|none|no-one)\b"
 DEATH = r"\b(died|dead|killed|deceased|death|deaths|bodies)\b"
 HURT = r"\b(injur\w*|hurt|burnt|burned|burns|wounded|bleeding)\b"
 SECOND_CALLER = r"\b(second|another|other|2nd)\s+caller\b|\bcaller\s+(2|two)\b|\bboth\s+callers\b"
+# A fire is accepted only if its quote has one of these words (English, common misspellings, Tamil-English).
+FIRE_WORDS = r"\b(fire|fires|fyre|fier|burn\w*|blaze\w*|flame\w*|smoke\w*|smoking|eriy\w*|erinj\w*|thee|" \
+             r"neruppu|pugai\w*)\b"
+WATER_WORDS = r"flood|water|thanni|vellam"
+GENERIC_PLACE_WORDS = {"road", "rd", "street", "st", "lane", "nagar", "main", "the"}
 SAME_ONLY = {"incident_type", "place"}      # "the same fire" confirms what and where, nothing else
 
 YES_NO = {"type": "string", "enum": ["yes", "no"]}
@@ -157,6 +163,10 @@ def check_raw(raw: dict, text: str) -> tuple[dict[str, tuple[Any, str, str]], li
             dropped.append(f"{name}={value!r}: {why}")
             continue
         q2 = str(item.get("second_caller_quote") or "")
+        if name == "incident_type" and value != OTHER and not re.search(FIRE_WORDS, quote.lower()):
+            dropped.append(f"incident_type={value!r}: no fire word in the quote, stored as unknown")
+            keep[name] = ("unknown", quote.strip(), "")
+            continue
         keep[name] = (sorted(set(value)) if name == "closed_roads" else value, quote.strip(),
                       q2.strip() if second_ok(name, value, q2, text) else "")
     return keep, dropped
@@ -183,9 +193,8 @@ def keyword_reader(text: str) -> dict:
                            and any(_norm(c) in p for p in seconds)), "")
         facts.append({"name": name, "value": value, "quote": first, "second_caller_quote": second})
 
-    fire = r"fire|burn|blaze|flame"
-    if re.search(fire, low):
-        add("incident_type", "fire with flooding" if re.search(r"flood|water", low) else "fire", fire)
+    if re.search(FIRE_WORDS, low):
+        add("incident_type", "fire with flooding" if re.search(WATER_WORDS, low) else "fire", FIRE_WORDS)
     else:
         add("incident_type", OTHER, r"gas|leak|accident|collaps|crash|explos|flood|landslide|riot")
     known = next((p for p in AREA["places"] if p.lower() in low), None)
@@ -210,6 +219,23 @@ def keyword_reader(text: str) -> dict:
     return {"facts": facts}
 
 
+# ---------- place: in the area, close to it (ask), or clearly different ----------
+def place_match(value: str):
+    """Returns ("in" | "close" | "different", the area place it is close to)."""
+    v = _norm(value)
+    for p in AREA["places"]:
+        if _norm(p) in v:
+            return "in", p
+    if any(_norm(p) in v for p in AREA.get("other_places", [])):
+        return "different", None                         # a real, different place with a similar name
+    typed = v.split()
+    for p in AREA["places"]:
+        key = [t for t in _norm(p).split() if t not in GENERIC_PLACE_WORDS]
+        if key and all(any(SequenceMatcher(None, k, t).ratio() >= 0.75 for t in typed) for k in key):
+            return "close", p                            # spelling mistake or a missing word
+    return "different", None
+
+
 # ---------- merge into the known facts ----------
 def _supported(by_name: dict[str, Fact]):
     it, place = by_name.get("incident_type"), by_name.get("place")
@@ -217,8 +243,7 @@ def _supported(by_name: dict[str, Fact]):
         return None
     if it is not None and it.value not in ("unknown", *AREA["incident_types"]):
         return "no"
-    if place is not None and place.value != "unknown" and \
-            not any(p.lower() in str(place.value).lower() for p in AREA["places"]):
+    if place is not None and place.value != "unknown" and place_match(str(place.value))[0] == "different":
         return "no"
     return "yes"
 
@@ -277,7 +302,14 @@ def read_report(text: str, facts: list[Fact]) -> list[Fact]:
             LAST_HAPPENING_NOW.append(now)
         LAST_DROPPED[:] = dropped
         tag = "" if raw is not None else f" [AI not used: {note}]"
-        for name, (value, source, second, label) in combine(kw, gm, now).items():
+        merged = combine(kw, gm, now)
+        if "place" in merged and merged["place"][0] != "unknown":
+            value, source, _, _ = merged["place"]
+            how, near = place_match(str(value))
+            if how == "close":                           # a person confirms; never refuse a likely typo
+                merged["place"] = ("unknown", f"place unclear: typed {value!r}, close to {near!r}, please confirm; "
+                                              f"{source}", None, "Low")
+        for name, (value, source, second, label) in merged.items():
             old = by_name.get(name)
             if old is not None and old.value == value and value != "unknown":
                 if second and old.label != "High":             # a second caller now states the same fact

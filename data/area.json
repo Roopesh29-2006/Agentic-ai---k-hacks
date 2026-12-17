@@ -7,5 +7,51 @@
   "fire with flooding",
   "fire"
  ],
- "refuse_text": "This demo covers fires in the River Road area only."
+ "refuse_text": "This demo covers fires in the River Road area only.",
+ "other_places": [
+  "River View Road"
+ ],
+ "hazards": {
+  "note": "Read by Module 1's safety judge. Zones from data/zones.json.",
+  "live": {
+   "zones": [
+    "house_a",
+    "house_b",
+    "section_1"
+   ],
+   "until": "power_confirmed:houses",
+   "off_by": "power_off:houses",
+   "allowed_units": [
+    "eb_crew",
+    "eb_tester"
+   ],
+   "when_fact": "power_line"
+  },
+  "burning": {
+   "house_a": "fire_out:house_a",
+   "house_b": "fire_out:house_b"
+  },
+  "flooded": {
+   "zones": [
+    "access_road"
+   ],
+   "until": "passable:ambulance_route",
+   "when_fact": "water_depth",
+   "deep": [
+    "knee",
+    "unknown"
+   ],
+   "warn_units": [
+    "police_1",
+    "police_2",
+    "pump_1"
+   ]
+  },
+  "people": {
+   "house_a": "people_out:house_a",
+   "house_b": "people_out:house_b"
+  },
+  "ambulance_needs": "passable:ambulance_route",
+  "hospital": "hospital_1"
+ }
 }

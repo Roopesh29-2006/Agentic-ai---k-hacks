@@ -294,6 +294,22 @@ def apply_warnings(p, view, facts, warnings):
     return p
 
 
+def use_both_units(p, view, used):
+    """Two jobs, two units: if this unit already has a job in this department and another allowed unit is free,
+    give this job to the free unit so both work at the same time."""
+    if p.unit not in used:
+        return p
+    o = next((x for x in view["options"] if x["option_id"] == p.option_id), None)
+    free = [u for u in (o["available_units"] if o else []) if u["unit"] not in used]
+    if not free:
+        return p
+    old, new = p.unit, free[0]
+    p.unit = new["unit"]
+    p.reason += (f" Code: {old} already has another job, so {new['unit']} takes this one (ready at minute "
+                 f"{new['ready_at_minute']}) and both units work at the same time.")
+    return p
+
+
 def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWarning],
             rejected: list[str], changes: list[Change]) -> list[Proposal]:
     rejected = list(rejected or [])
@@ -303,6 +319,7 @@ def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWa
     out = []
     for fut in runs:
         view, picks = fut.result()
+        used = set()
         for pick in picks:
             LAST_PICKS.append({"department": view["department"], "option_id": pick["option_id"], "unit": pick["unit"],
                                "main_reason": pick["main_reason"],
@@ -310,6 +327,8 @@ def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWa
                                and reason_is_true(pick["main_reason"], view, pick["option_id"], pick["unit"])})
             p = _proposal(pick["option_id"], pick["unit"], finish_reason(view, pick))
             p = apply_warnings(p, view, facts, warnings)
+            p = use_both_units(p, view, used)
+            used.add(p.unit)
             if p.option_id not in rejected:
                 out.append(p)
     order = [o["option_id"] for o in OPTIONS]

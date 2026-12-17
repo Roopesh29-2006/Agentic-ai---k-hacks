@@ -170,7 +170,7 @@ class MainReason(unittest.TestCase):
         with no_key():
             p = by_id(propose(F, T, [], [], []))
         self.assertIn("FLD_DETOUR", p)                 # 5 + 4 = 9 beats pump 5 + 20 = 25
-        self.assertEqual(p["POL_HOLD"].unit, "police_2")   # 3 + 1 beats police_1 4 + 1
+        self.assertEqual({p["POL_HOLD"].unit, p["POL_CLEAR"].unit}, {"police_1", "police_2"})   # both units work
 
     def test_fallback_reason_logged(self):
         with no_key():
@@ -209,3 +209,30 @@ class RuleG_Parallel(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BothUnits(unittest.TestCase):
+    def test_two_jobs_two_units(self):
+        with no_key():
+            p = by_id(propose(F, T, [], [], []))
+        self.assertNotEqual(p["POL_HOLD"].unit, p["POL_CLEAR"].unit)
+        self.assertNotEqual(p["AMB_A"].unit, p["AMB_B"].unit)
+        self.assertTrue(any("both units work at the same time" in x.reason for x in p.values()))
+
+    def test_one_unit_left_does_both(self):
+        with no_key():
+            p = by_id(propose(F, T, [], [], [Change(kind="remove_unit", target="police_1")]))
+        self.assertEqual((p["POL_HOLD"].unit, p["POL_CLEAR"].unit), ("police_2", "police_2"))
+
+
+class EbPole(unittest.TestCase):
+    def test_eb_pole_offered_and_not_warned_by_junction_chain(self):
+        v = agents.agent_view("eb", F, T, W1, ["EB_WHOLE"], [])
+        pole = next(o for o in v["options"] if o["option_id"] == "EB_POLE")
+        self.assertEqual(pole["warnings_hit"], [])
+        self.assertEqual(pole["ready_at_minute"], 18)                  # 8 travel + 10 work
+
+    def test_no_key_after_rejection_still_eb_section(self):
+        with no_key():
+            p = by_id(propose(F, T, W1, ["EB_WHOLE"], []))
+        self.assertIn("EB_SECTION", p)                                 # 14 beats EB_POLE 18

@@ -182,3 +182,67 @@ class Merge(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FiveReports(unittest.TestCase):
+    """The five reports first run on 2026-12-17. AI answers are what Gemini returned then."""
+    R1 = "Fyre at rivr road!! 2 howses burning, pepole traped insid pls come fast"
+    R2 = "Anna River Road la veedu eriyuthu, ulla oru paati maatikitanga, thanni muttu varaikkum irukku"
+    R3 = ("There's a fire on River Road, four people hurt. No wait, sorry, it's six. "
+          "And the power's gone off in our street")
+    R4 = "Water is up to our ankles on River Road and a power line has fallen into it, it's sparking"
+    R5 = ("Please please, I was cooking and then my sister started shouting and everyone ran, we are on River Road, "
+          "the whole kitchen is on fire, my father didn't come out")
+
+    def run_ai(self, text, *items):
+        ans = {"facts": list(items), "happening_now": "yes"}
+        with mock.patch.object(ai, "ask_json", lambda *a, **k: (ans, "test")):
+            return by_name(read_report(text, []))
+
+    def test_1_typo_place_is_asked_not_refused(self):
+        f = self.run_ai(self.R1, item("incident_type", "fire", "2 howses burning"),
+                        item("place", "rivr road", "rivr road"), item("people_inside", "yes", "pepole traped insid"))
+        self.assertEqual((f["place"].value, f["place"].label), ("unknown", "Low"))
+        self.assertIn("'rivr road'", f["place"].source)
+        self.assertIn("'River Road'", f["place"].source)
+        self.assertNotEqual(f["supported"].value, "no")
+        self.assertEqual(f["incident_type"].value, "fire")
+
+    def test_2_tamil_fire_word_accepted(self):
+        with no_key():
+            f = by_name(read_report(self.R2, []))
+        self.assertEqual(f["incident_type"].value, "fire with flooding")      # eriyuthu + thanni
+        self.assertEqual(f["supported"].value, "yes")
+
+    def test_3_self_correction_is_asked(self):
+        f = self.run_ai(self.R3, item("injured", 6, "it's six"))
+        self.assertEqual((f["injured"].value, f["injured"].label), ("unknown", "Low"))
+        self.assertNotIn("power_line", f)                                    # "gone off" is never accepted
+
+    def test_4_no_fire_word_means_unknown(self):
+        f = self.run_ai(self.R4, item("incident_type", "fire with flooding", self.R4))
+        self.assertEqual(f["incident_type"].value, "unknown")
+        self.assertEqual(f["power_line"].value, "live")
+
+    def test_5_kitchen_fire(self):
+        f = self.run_ai(self.R5, item("people_inside", "yes", "my father didn't come out"))
+        self.assertEqual([f[n].value for n in ("incident_type", "place", "people_inside", "supported")],
+                         ["fire", "River Road", "yes", "yes"])
+
+
+class PlaceAndFire(unittest.TestCase):
+    def test_place_match(self):
+        self.assertEqual(reader.place_match("rivr rd")[0], "close")
+        self.assertEqual(reader.place_match("River")[0], "close")
+        self.assertEqual(reader.place_match("River View Road")[0], "different")     # a real, different place
+        self.assertEqual(reader.place_match("Mount Road")[0], "different")
+        self.assertEqual(reader.place_match("near River Road")[0], "in")
+
+    def test_river_view_road_refused(self):
+        with no_key():
+            self.assertEqual(by_name(read_report("Fire on River View Road", []))["supported"].value, "no")
+
+    def test_fire_needs_fire_word_in_quote(self):
+        k, notes = reader.check_raw({"facts": [item("incident_type", "fire", "power line sparking")]},
+                                    "power line sparking")
+        self.assertEqual(k["incident_type"][0], "unknown")
