@@ -4,9 +4,14 @@ Rules:
 - A unit cannot start before it has travelled to its zone.
 - No job starts before every one of its needs is true (made true by some other job).
 - One unit does one job at a time, plus MOVE minutes when it changes zone.
+- A team that holds a place by hand ("manned:...") stays there, so its other jobs come first.
+- After taking people to hospital, an ambulance needs the trip back before its next job.
 - Goal: last person out as early as possible, then the least waiting.
 """
+import json
 import math
+from pathlib import Path
+
 from ortools.sat.python import cp_model
 from shared.shapes import Change, Plan, PlanStep, Proposal, TravelTime
 
@@ -22,6 +27,15 @@ def _move_times():
         return {}
 TIME_LIMIT = 10.0        # seconds the optimiser may think
 PEOPLE_OUT = "people_out:"
+AREA = Path(__file__).resolve().parent.parent / "data" / "area.json"
+
+
+def _remote_holds() -> set[str]:
+    """Options that keep a junction safe without the team staying (data/area.json)."""
+    try:
+        return set(json.loads(AREA.read_text(encoding="utf-8"))["hazards"].get("remote_hold_options", []))
+    except Exception:
+        return set()
 
 
 def _gone_units(changes: list[Change]) -> dict[str, str]:
@@ -141,7 +155,7 @@ def make_plan(proposals: list[Proposal], times: list[TravelTime], changes: list[
     travel = {p.option_id: int(math.ceil(tt[(p.unit, p.zone)].minutes)) for p in jobs}
     moves = _move_times()
     longest_move = max([MOVE] + [int(math.ceil(t)) for t in moves.values() if t is not None])
-    horizon = sum(p.minutes for p in jobs) + max(travel.values()) + longest_move * len(jobs) + 1
+    horizon = sum(p.minutes for p in jobs) + sum(travel.values()) + longest_move * len(jobs) + 1
 
     m = cp_model.CpModel()
     start = {p.option_id: m.NewIntVar(travel[p.option_id], horizon, f"s_{p.option_id}") for p in jobs}
@@ -168,10 +182,17 @@ def make_plan(proposals: list[Proposal], times: list[TravelTime], changes: list[
                 m.AddBoolOr(picks)
 
     # One job at a time per unit, with MOVE minutes between different zones
+    remote = _remote_holds()
+
+    def holds(p):
+        return p.option_id not in remote and any(g.startswith("manned:") for g in p.gives)
+
     by_unit = {}
     for p in jobs:
         by_unit.setdefault(p.unit, []).append(p)
     def gap(x, y):                  # real drive time from x's zone to y's zone
+        if any(g.startswith("moved:") for g in x.gives):
+            return max(travel[y.option_id], MOVE)              # back from the hospital
         if x.zone == y.zone:
             return 0
         t = moves.get((x.zone, y.zone), MOVE) if moves else MOVE
@@ -183,6 +204,10 @@ def make_plan(proposals: list[Proposal], times: list[TravelTime], changes: list[
                 a_first = m.NewBoolVar(f"order_{a.option_id}_{b.option_id}")
                 m.Add(start[b.option_id] >= end[a.option_id] + gap(a, b)).OnlyEnforceIf(a_first)
                 m.Add(start[a.option_id] >= end[b.option_id] + gap(b, a)).OnlyEnforceIf(a_first.Not())
+                if a.zone != b.zone and holds(a):
+                    m.Add(a_first == 0)
+                if a.zone != b.zone and holds(b):
+                    m.Add(a_first == 1)
 
     # Goal
     rescue = [p for p in jobs if any(g.startswith(PEOPLE_OUT) for g in p.gives)]

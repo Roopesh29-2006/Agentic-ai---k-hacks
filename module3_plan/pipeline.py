@@ -88,6 +88,36 @@ def _add_fix_needs(proposals: list[Proposal], warnings) -> tuple[list[Proposal],
     return out, notes
 
 
+def _late(plan, arrivals, known) -> dict:
+    """First trips that took longer in the traffic run than the plan allowed, not yet planned for."""
+    sim, seen, out = {a.option_id: a.simulated for a in arrivals}, set(), {}
+    for s in plan.steps:
+        if s.unit in seen:
+            continue
+        seen.add(s.unit)
+        t = sim.get(s.option_id)
+        if t is not None and t > s.start and t > known.get((s.unit, s.zone), 0):
+            out[s.unit, s.zone] = float(t)
+    return out
+
+
+def _agent_talk() -> list[dict]:
+    """What the agents said in the latest propose(), for the screen. Empty if Module 1 keeps no conversation."""
+    try:
+        from module1_think import agents
+        return [dict(x) for x in agents.LAST_TALK]
+    except Exception:
+        return []
+
+
+def _map_run():
+    """The routes of the latest traffic run, kept with its plan so the map never shows another plan's drive."""
+    try:
+        return json.loads((Path(__file__).resolve().parent.parent / "data" / "last_run.json").read_text(encoding="utf-8")).get("confirm_run")
+    except Exception:
+        return None
+
+
 def hold_orders(reason: str) -> list[dict]:
     return [{"unit": u["id"], "name": u["name"], "waiting_point": u.get("waiting_point", "its base"),
              "order": f"Hold at {u.get('waiting_point', 'your base')}. {reason}"} for u in load_json("units.json")]
@@ -100,21 +130,30 @@ def _search(call, facts, closed, dark, changes, log, fact_names, rejected, tries
     warnings = []
     result = {"status": "", "message": "", "hold": [], "plan": Plan(status="no_safe_plan"), "verdicts": [],
               "warnings": [], "arrivals": [], "tries": 0, "history": []}
+    slower = {}                                       # (unit, zone) -> minutes, when the arrival check was slower
     for attempt in range(1, tries + 1):
         result["tries"] = attempt
-        times = call("travel_times", closed, dark)
+        times = [t.model_copy(update={"minutes": max(t.minutes, slower[t.unit, t.zone])})
+                 if t.minutes is not None and (t.unit, t.zone) in slower else t
+                 for t in call("travel_times", closed, dark)]
         proposals = call("propose", facts, times, warnings, list(rejected), changes)
+        talk = _agent_talk()
         warnings = call("find_cascades", proposals)
         proposals, fix_notes = _add_fix_needs(proposals, warnings)
         plan = call("make_plan", proposals, times, changes)
-        arrivals = call("confirm_run", plan, closed) if plan.status == "ok" else []
-        verdicts = call("judge", plan, facts, arrivals, warnings, changes)
+        # Judge first: a plan that is already unsafe is not worth a slow traffic run.
+        arrivals, verdicts = [], call("judge", plan, facts, [], warnings, changes)
+        unsafe = any(v.result == "block" and v.option_id for v in verdicts)
+        if plan.status == "ok" and not unsafe:
+            arrivals = call("confirm_run", plan, closed)
+            verdicts = call("judge", plan, facts, arrivals, warnings, changes)
+            result["map_run"] = _map_run()
         blocks = [v for v in verdicts if v.result == "block"]
 
         result.update(plan=plan, verdicts=verdicts, warnings=warnings, arrivals=arrivals)
         result["history"].append({"try": attempt, "proposals": proposals, "warnings": warnings, "plan": plan,
                                   "arrivals": arrivals, "verdicts": verdicts, "rejected_before": list(rejected),
-                                  "fix_notes": fix_notes})
+                                  "fix_notes": fix_notes, "talk": talk})
         tag = f"{label}try {attempt}"
         for p in proposals:
             log.append(LogRow(time=_now(), who=p.department, step=f"{tag}: propose", decision=p.option_id,
@@ -137,6 +176,12 @@ def _search(call, facts, closed, dark, changes, log, fact_names, rejected, tries
             result.update(status="ok", message=f"Safe plan found on try {attempt}.")
             break
         can_reject = [v.option_id for v in blocks if v.option_id and v.option_id not in rejected]
+        late = {} if can_reject else _late(plan, arrivals, slower)
+        if late and attempt < tries:
+            slower.update(late)
+            log.append(LogRow(time=_now(), who="planner", step=f"{tag}: replan", decision="use slower travel times",
+                              inputs=sorted(u for u, _ in late), result="The arrival check was slower than planned."))
+            continue
         if not can_reject:
             why = "A judge blocked the plan and no single option can be dropped to fix it: " + \
                   "; ".join(v.reason for v in blocks)
@@ -198,7 +243,7 @@ def _summary(found, n, base):
             diff.append(f"{acts.get(oid, {}).get('action', oid)}" +
                         (f" instead of: {acts[gone[0]]['action'].lower()}" if gone else ""))
     return {"n": n, "plan": plan, "verdicts": found["verdicts"], "warnings": found["warnings"],
-            "arrivals": found["arrivals"], "history": found["history"], "message": found["message"],
+            "arrivals": found["arrivals"], "map_run": found.get("map_run"), "history": found["history"], "message": found["message"],
             "last_person_out": plan.last_person_out, "differs": diff}
 
 

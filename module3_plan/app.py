@@ -15,6 +15,7 @@ import streamlit as st  # noqa: E402
 
 from shared import connect  # noqa: E402
 from shared.shapes import Change, Fact, LogRow  # noqa: E402
+from module3_plan import live_view  # noqa: E402
 from module3_plan import log as dlog  # noqa: E402
 from module3_plan import report as rpt  # noqa: E402
 from module3_plan.api import run_pipeline  # noqa: E402
@@ -23,7 +24,7 @@ _ai.FRESH = True
 from module3_plan.pipeline import PLAIN, Caller, compare_plans, load_json, load_result  # noqa: E402
 
 st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="collapsed")
 st.markdown("<style>" + (Path(__file__).parent / "style.css").read_text(encoding="utf-8") + "</style>",
             unsafe_allow_html=True)
 
@@ -50,7 +51,7 @@ ss.setdefault("run_id", None)
 ss.setdefault("approved", None)
 ss.setdefault("ui_notices", [])
 ss.setdefault("reports", [])         # what the operator typed, in order
-ss.setdefault("station", None)    # which department station is open on the timeline (screen only)
+ss.setdefault("view", "report")     # which screen is open: report, plan, map, agents, phones
 
 if ss.get("_toast"):
     st.toast(ss.pop("_toast"), icon="✅")
@@ -128,7 +129,7 @@ def make_the_plan():
     rows += [LogRow(time=now(), who="operator note", step="don't know", decision=g) for g in ss.guesses]
     dlog.add_rows(ss.run_id, rows + r["log"])
     r["replay"] = False
-    ss.result, ss.approved = r, None
+    ss.result, ss.approved, ss.view = r, None, "plan"
 
 
 def play_replay():
@@ -142,12 +143,12 @@ def play_replay():
                      + (f"blocked ({', '.join(v.option_id or '?' for v in blocks)})" if blocks else "no blocks"))
             time.sleep(0.8)
         box.update(label="Saved run played", state="complete")
-    ss.result, ss.approved, ss.run_id = r, None, None
+    ss.result, ss.approved, ss.run_id, ss.view = r, None, None, "plan"
 
 
 def start_over():
-    for k in ("facts", "changes", "asked", "guesses", "result", "run_id", "approved", "ui_notices", "reports"):
-        del ss[k]
+    for k in ("facts", "changes", "asked", "guesses", "result", "run_id", "approved", "ui_notices", "reports", "view"):
+        ss.pop(k, None)
     st.rerun()
 
 
@@ -250,253 +251,61 @@ def filled(dept):
 
 
 fake = [n for n, s in connect.status().items() if s == "FAKE"]
+NAMES = {u: v["name"] for u, v in UNITS.items()}
+try:                                        # the phone board (Rohit): shown as soon as board.py exists
+    from module3_plan import board
+except ImportError:
+    board = None
 
-# ---------- sidebar: slim panel ----------
-with st.sidebar:
-    st.markdown('<div class="sb-brand"><span class="logo">🚨</span>City Response</div>', unsafe_allow_html=True)
-
-    st.markdown('<div class="sb-title">Operator</div>', unsafe_allow_html=True)
-    with st.container(key="op_card"):
-        op_now = (ss.get("operator") or "").strip()
-        initials = "".join(w[0] for w in op_now.split()[:2]).upper() or "?"
-        st.markdown(f'<span class="avatar">{e(initials)}</span>', unsafe_allow_html=True)
-        st.text_input("Operator name", key="operator", placeholder="Your name (needed to approve)",
-                      label_visibility="collapsed")
-        if op_now:
-            st.markdown(f'<div class="signed">✓ Signed in as {e(op_now)}</div>', unsafe_allow_html=True)
-
-    st.markdown('<div class="sb-title">Departments</div>', unsafe_allow_html=True)
-    for d, label, _icon in CHIPS:
-        status = ":green-background[Filled]" if filled(d) else ":gray-background[Empty]"
-        if st.button(f"{label} {status}", key=f"dept_row_{d}", icon=":material/circle:", width="stretch"):
-            DIALOGS[d]()
-
-    st.markdown('<div class="sb-title">Sample answers</div>', unsafe_allow_html=True)
-    if fake:
-        with st.expander(f"Demo mode · {len(fake)} sample parts :gray-badge[demo]", expanded=False):
-            st.markdown("".join(f'<span class="tag">{e(PLAIN.get(n, n))}</span>' for n in fake), unsafe_allow_html=True)
-            st.caption("These parts are not connected yet. Their answers are samples, not real results.")
-    else:
-        st.markdown(":green-badge[Every part is connected]")
-
-    st.markdown('<div class="sb-title">Session</div>', unsafe_allow_html=True)
-    side_replay = st.button("▶ Replay saved run (not live)", key="side_replay", width="stretch")
-    side_restart = st.button("Start over", key="side_restart", width="stretch")
-    st.markdown('<div class="sb-foot">v1 · Module 3</div>', unsafe_allow_html=True)
-
-
-# ---------- top bar ----------
-with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
-    st.markdown('<div class="brand"><span class="logo">🚨</span><div><span class="name">City Response Control Room</span>'
-                f'<small>{e(AREA["name"])} · all times and units are invented</small></div></div>',
-                unsafe_allow_html=True, width="content")
-    st.space("stretch")
-    op_now = (ss.get("operator") or "").strip()
-    op_init = "".join(w[0] for w in op_now.split()[:2]).upper() or "?"
-    st.markdown(f'<span class="op-chip{"" if op_now else " none"}"><span class="avatar sm">{e(op_init)}</span>'
-                f'{e(op_now) or "No operator"}</span>', unsafe_allow_html=True, width="content")
-    top_replay = st.button("▶ Replay saved run (not live)", key="top_replay")
-    top_restart = st.button("Start over", key="top_restart")
-
-if side_restart or top_restart:
-    start_over()
-if side_replay or top_replay:
-    play_replay()
-
-if fake:
-    with st.popover(f"Demo mode · {len(fake)} parts use sample answers", icon=":material/info:", key="demo_strip",
-                    width="stretch"):
-        st.markdown("".join(f'<span class="tag">{e(PLAIN.get(n, n))}</span>' for n in fake), unsafe_allow_html=True)
-        st.caption("These parts are not connected yet. Their answers are samples, not real results. "
-                   "The same list is in the sidebar.")
-show_notices(ss.ui_notices)
-
-# ---------- report box ----------
-with st.container(key="report_section"):
-    st.markdown('<div class="rb-hero"><h2>What\'s the emergency?</h2>'
-                '<p>City Control Room - coordinated response</p></div>', unsafe_allow_html=True)
-    with st.container(key="report_card"):
-        # A form: the send button is always there and reads the box as typed (no wait for the box to
-        # lose focus), and Ctrl+Enter sends too.
-        with st.form("report_form", border=False, clear_on_submit=True):
-            report = st.text_area("Type or paste the report", label_visibility="collapsed",
-                                  placeholder="Describe the incident, or add to it... e.g. Car and bus crashed at "
-                                              "River Road junction, 3 people trapped, fuel leaking")
-            with st.container(horizontal=True, vertical_alignment="center", key="report_bar"):
-                st.caption("Ctrl+Enter to send. Each message adds to what is known; answers below change the plan.")
-                st.space("stretch")
-                read_clicked = st.form_submit_button("Read the report", icon=":material/arrow_upward:",
-                                                     key="read_report", help="Read the report")
-    with st.container(horizontal=True, horizontal_alignment="center", key="report_chips"):
-        for chip, label, icon in CHIPS:
-            if st.button(f"✓ {label}" if filled(chip) else label, icon=icon, key=f"chip_{chip}"):
-                DIALOGS[chip]()
-if read_clicked and not report.strip():
-    st.toast("Type what is happening first.", icon=":material/edit:")
-elif read_clicked:
-    call = Caller()
-    with st.spinner("The agents are reading your report…"):
-        new = call("read_report", report, facts_list())
-    for f in new:
-        ss.facts[f.name] = f
-    so_far = fact_value("report_text")
-    ss.facts["report_text"] = Fact(name="report_text", value=(f"{so_far}\n{report.strip()}" if known("report_text")
-                                                              else report.strip()), source="operator", time=now(),
-                                   label="High")
-    try:
-        from module1_think.questions import heard
-        for f in heard(report, facts_list()):
-            ss.facts[f.name] = f
-    except Exception as ex:
-        call.notices.append(f"extra facts from the words failed: {ex}")
-    ss.reports = ss.reports + [report.strip()]
-    ss.result = None                      # the facts changed: an old plan no longer fits
-    ss.ui_notices = list(call.notices)
-    if "read_report" in call.samples_used:
-        ss.ui_notices.append("The report reader is not connected yet: the facts added are a SAMPLE, not read from your text.")
-    st.rerun()
-
-if fact_value("supported") == "no":
-    st.error(AREA["refuse_text"], icon="⛔")
-
-# ---------- what the agents understood ----------
 NICE = {"incident_type": "Incident", "place": "Place", "people_inside": "People trapped / inside", "injured": "Injured",
         "power_line": "Power line", "water_depth": "Water depth", "water_rising": "Water rising",
         "hospital_on_line": "Hospital on the line", "hospital_backup": "Hospital backup power",
         "closed_roads": "Roads blocked", "crowd": "Crowd", "fuel_leak": "Fuel leak / smoke", "gas_smell": "Smell of gas",
         "aftershocks": "Aftershocks", "slope_moving": "Slope still moving", "gas_shut": "Gas shut off"}
-if ss.get("reports"):
-    with st.container(key="card_understood"):
-        st.markdown("#### :material/fact_check: What the agents understood")
-        for rtext in ss.reports[-3:]:
-            st.markdown(f"> {e(rtext)}")
-        shown = [(NICE.get(n, n.replace("_", " ").capitalize()), f) for n, f in ss.facts.items()
-                 if n not in ("report_text", "supported")]
-        if shown:
-            st.markdown(" ".join(
-                f'<span class="tag" title="{e(str(f.source))}">{e(lbl)}: <b>{e(", ".join(map(str, f.value)) if isinstance(f.value, list) else str(f.value))}</b></span>'
-                for lbl, f in shown), unsafe_allow_html=True)
-        else:
-            st.caption("Nothing usable was found in that text. Try naming the place and what happened.")
-
-# ---------- one quick question at a time ----------
-if ss.facts and fact_value("supported") != "no":
-    call = Caller()
-    q = call("next_question", facts_list())
-    if q is not None and q.fact not in ss.asked:
-        with st.container(key="card_question"):
-            st.markdown(f"#### :material/help: Quick question · {DEPTS.get(q.asked_by, q.asked_by)}")
-            st.markdown(q.text)
-            try:
-                from module1_think.questions import LAST_NOTE
-                note = LAST_NOTE["note"]
-                if note.startswith(("limit", "no key", "AI question failed", "timeout", "broken")):
-                    st.caption(f"The agents could not be asked just now ({note}), so this is the next question "
-                               "in the SOP order.")
-            except Exception:
-                pass
-            if "next_question" in call.samples_used:
-                st.markdown('<div class="note"><b>SAMPLE</b>The question part is not connected yet.</div>',
-                            unsafe_allow_html=True)
-            answers = dict(q.answers)
-            if q.answers and UNKNOWN not in answers:
-                answers[UNKNOWN] = "unknown"
-            if answers:
-                cols = st.columns(len(answers))
-                for col, (label, value) in zip(cols, answers.items()):
-                    if col.button(label, key=f"q_{q.fact}_{label}", width="stretch"):
-                        set_fact(q.fact, value, "question")
-                        ss.asked.append(q.fact)
-                        if value == "unknown":
-                            ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}")
-                        st.rerun()
-            else:
-                with st.form(f"free_{q.fact}"):
-                    text = st.text_input("Answer")
-                    c1, c2 = st.columns(2)
-                    if c1.form_submit_button("Save answer") and text.strip():
-                        set_fact(q.fact, text.strip(), "question"); ss.asked.append(q.fact); st.rerun()
-                    if c2.form_submit_button(UNKNOWN):
-                        set_fact(q.fact, "unknown", "question"); ss.asked.append(q.fact)
-                        ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}"); st.rerun()
-            st.caption(f"If you don't know: {q.if_unknown}")
-    show_notices(call.notices)
-# ---------- make the plan ----------
-ready = known("incident_type") and known("place") and fact_value("supported") != "no"
-if st.button("Make the plan", type="primary", disabled=not ready, key="make_plan", width="stretch",
-             icon=":material/route:", help=None if ready else
-             "Works once the incident type and the place are known: describe the incident or use a department button."):
-    with st.spinner("Working out a safe order…"):
-        make_the_plan()
 
 
-def step_list(plan, dept=None):
-    steps = [s for s in plan.steps if dept is None or s.department == dept]
-    items = "".join(
-        f'<div class="step"><div class="when mono">min {s.start}–{s.end}<small>{s.end - s.start} min</small></div>'
-        f'<div><div class="what">{e(s.action)}</div>'
-        f'<div class="meta">{e(unit_name(s.unit))} · {e(ZONES.get(s.zone, s.zone))} · '
-        f'<code>{e(s.option_id)}</code></div>'
-        f'<div class="meta">Waits for: {e(", ".join(s.needs) or "nothing")}</div></div></div>'
-        for s in steps)
-    st.markdown(f'<div class="steps">{items}</div>', unsafe_allow_html=True)
+def ready():
+    return known("incident_type") and known("place") and fact_value("supported") != "no"
 
 
-def status_banner(r):
-    plan = r["plan"]
-    if r["status"] == "ok":
-        cls = "ok"
-        text = f"✓ Safe plan · last person out minute {plan.last_person_out}"
-        if plan.worst_zone:
-            text += f" · {ZONES.get(plan.worst_zone, plan.worst_zone)}"
-    elif r["status"] == "hold" and plan.status == "no_safe_plan":
-        cls, text = "bad", "✕ No safe plan · every unit holds at its waiting point"
-    elif r["status"] == "hold":
-        cls, text = "hold", f"⏸ Hold · still blocked after {r['tries']} tries · every unit holds at its waiting point"
-    else:
-        cls, text = "bad", f"✕ {r['message']}"
-    chips = ""
+def why_not(r):
+    """Why this plan cannot be approved, or None when it can."""
+    if not r or r["status"] != "ok":
+        return "There is no safe plan to approve."
     if r.get("replay"):
-        chips += '<span class="chip amber">REPLAY · saved run, not live</span>'
+        return "A replay cannot be approved. Make a live plan first."
     if r.get("samples_used"):
-        chips += '<span class="chip grey">SAMPLE</span>'
-    if ss.approved and not r.get("replay"):
-        chips += f'<span class="chip green">Approved by {e(ss.approved["by"])} · {e(ss.approved["at"])}</span>'
-    st.markdown(f'<div class="sbar {cls}"><span>{e(text)}</span><span class="chips">{chips}</span></div>',
-                unsafe_allow_html=True)
+        return "Part of this result is sample data, so it cannot be approved."
+    return None
 
 
-def railway(plan):
-    """Department stations on one line. Click a station to see that department's plan."""
-    stations = []
-    for d in DEPTS:
-        steps = [s for s in plan.steps if s.department == d]
-        stations.append((min((s.start for s in steps), default=10 ** 6), d, steps))
-    stations.sort()
-    live = [d for _, d, steps in stations if steps]
-    if ss.get("station") not in live:
-        ss["station"] = live[0] if live else None
-    sel = ss["station"]
-    if sel:
-        st.markdown(f"<style>.st-key-station_{sel} button {{ color: #111827 !important; }}"
-                    f".st-key-station_{sel} button::before {{ box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--c); }}</style>",
-                    unsafe_allow_html=True)
-    with st.container(key="card_timeline"):
-        st.markdown("#### :material/route: Timeline")
-        with st.container(horizontal=True, key="railway", gap=None):
-            for _, d, steps in stations:
-                label = f"{DEPTS[d]} · {len(steps)}" if steps else f"{DEPTS[d]} · none"
-                if st.button(label, key=f"station_{d}", width="stretch", disabled=not steps,
-                             help=f"{len(steps)} jobs, minute {steps[0].start if steps else 0} to "
-                                  f"{max((s.end for s in steps), default=0)}" if steps else "No jobs for this department"):
-                    ss["station"] = d
-                    st.rerun()
-        if sel:
-            steps = [s for s in plan.steps if s.department == sel]
-            st.markdown(f'<div class="st-head"><span class="dot" style="background:{DEPT_COLOR[sel]}"></span>'
-                        f'<b>{e(DEPTS[sel])}</b><span class="mono">{len(steps)} jobs · minute {min(s.start for s in steps)}'
-                        f'–{max(s.end for s in steps)}</span></div>', unsafe_allow_html=True)
-            step_list(plan, sel)
+def go(view):
+    ss.view = view
+
+
+def ask(what):
+    ss["_do"] = what
+
+
+def read_the_report(text):
+    call = Caller()
+    new = call("read_report", text, facts_list())
+    for f in new:
+        ss.facts[f.name] = f
+    so_far = fact_value("report_text")
+    ss.facts["report_text"] = Fact(name="report_text", value=f"{so_far}\n{text}" if known("report_text") else text,
+                                   source="operator", time=now(), label="High")
+    try:
+        from module1_think.questions import heard
+        for f in heard(text, facts_list()):
+            ss.facts[f.name] = f
+    except Exception as ex:
+        call.notices.append(f"extra facts from the words failed: {ex}")
+    ss.reports = ss.reports + [text]
+    ss.result = ss.approved = None        # the facts changed: an old plan no longer fits
+    ss.ui_notices = list(call.notices)
+    if "read_report" in call.samples_used:
+        ss.ui_notices.append("The report reader is not connected yet: the facts added are a SAMPLE, not read from your text.")
 
 
 SAMPLE_CHIP = " · <span class='chip grey'>SAMPLE</span>"
@@ -625,108 +434,399 @@ def report_dialog():
                "so they need an internet connection.")
 
 
-# ---------- results: banner, timeline, one action row ----------
-r = ss.result
-if r:
-    for n in list(r["notices"]) + list((r.get("compare") or {}).get("notes", [])):
-        if "failed" in n:   # a part that crashed is never hidden
-            st.warning(f":red-badge[FALLBACK] {n}", icon="⚠️")
-    opts = r.get("options") or []
-    if len(opts) > 1:
-        with st.container(key="card_choice"):
-            st.markdown("#### :material/alt_route: Two safe plans: choose one")
-            cols = st.columns(len(opts))
-            for i, (col, o) in enumerate(zip(cols, opts)):
-                with col.container(border=True):
-                    pick_me = r.get("chosen", 0) == i
-                    st.markdown(f"**Plan {o['n']}**" + (" · chosen" if pick_me else ""))
-                    sc = o.get("score") or {}
-                    st.metric("Last person out", f"minute {o['last_person_out']}" if o["last_person_out"] is not None else "—")
-                    if sc:
-                        st.caption(f"Unsafe entries: {sc.get('unsafe_entries', 0)} · steps: {len(o['plan'].steps)}")
-                    if o["differs"]:
-                        st.markdown("Does differently: " + "; ".join(o["differs"]))
-                    else:
-                        st.markdown("The agents' first choice.")
-                    if st.button("Use this plan" if not pick_me else "Using this plan", key=f"choose_{i}",
-                                 type="primary" if not pick_me else "secondary", disabled=pick_me, width="stretch"):
-                        for k in ("plan", "verdicts", "warnings", "arrivals", "history", "message"):
-                            r[k] = o[k]
-                        r["chosen"] = i
-                        if r.get("compare") and o.get("score"):
-                            r["compare"]["ours"] = o["score"]
-                        ss.approved = None
-                        st.rerun()
-    elif r["status"] == "ok":
-        st.caption("Only one safe plan was found: the other ways to do these jobs were not safe here.")
-    status_banner(r)
-    plan = r["plan"]
 
-    if plan.status == "ok" and plan.steps and r["status"] != "refused":
-        railway(plan)
-    if r["status"] != "refused":
-        from module2_city import screen as city_screen
-        deck = city_screen.city_map(r.get("closed_roads"), r.get("dark_junctions"), plan, facts=r.get("facts"))
-        if deck:
-            with st.container(key="card_map"):
-                st.markdown("#### :material/map: City map")
-                st.pydeck_chart(deck, height=460)
-                st.caption("Red ring: the incident. Coloured dots: the department bases each unit starts from. "
-                           "Coloured lines: the road each unit drives (SUMO). Purple: closed roads. "
-                           "Amber: roads estimated likely hit too. Grey dots: other places. Heat: where people live.")
-    if r["status"] == "hold":
-        with st.container(key="card_hold"):
-            st.markdown("#### :material/pan_tool: Hold orders")
-            st.dataframe(pd.DataFrame([{"unit": h["name"], "wait at": h["waiting_point"]} for h in r["hold"]]),
-                         hide_index=True, width="stretch")
-            st.caption("The full reasons are in the report.")
+# ---------- approve and change: short pop-ups ----------
+def _approve():
+    """Runs before the page is drawn, so the operator name can still be filled in."""
+    who = (ss.get("approve_name") or "").strip()
+    if not who or why_not(ss.result) or ss.approved:
+        return
+    ss["operator"] = who
+    ss.approved = {"by": who, "at": now()}
+    plan = ss.result["plan"]
+    dlog.add_row(ss.run_id, LogRow(time=now(), who=who, step="approve", decision="approved",
+                                   inputs=[s.option_id for s in plan.steps],
+                                   result=f"last person out at minute {plan.last_person_out}"))
+    ss["_toast"] = f"Plan approved by {who}"
 
-    op = (ss.get("operator") or "").strip()
-    with st.container(horizontal=True, vertical_alignment="center", key="actions"):
-        if ss.approved and not r.get("replay"):
-            st.markdown(f'<span class="chip green big">✓ Approved by {e(ss.approved["by"])} at {e(ss.approved["at"])}</span>',
-                        unsafe_allow_html=True, width="content")
+
+@st.dialog("Approve this plan?", width="large")
+def approve_dialog():
+    plan = ss.result["plan"]
+    warn = [v for v in ss.result["verdicts"] if v.result == "warn"]
+    left, right = st.columns([1.35, 1], gap="large")
+    with left:
+        if warn:
+            st.markdown(f"#### Read before you approve ({len(warn)})")
+            st.markdown('<div class="warnings">' + "".join(
+                f"<p><b>{e(JUDGE_NAMES.get(v.judge, v.judge))}.</b> {e(live_view.plain(v.reason))}</p>" for v in warn) + "</div>",
+                unsafe_allow_html=True)
         else:
-            why = ("A replay cannot be approved. Make a live plan to approve." if r.get("replay") else
-                   "Nothing to approve: there is no safe plan." if r["status"] != "ok" else
-                   "Type your name in the sidebar to approve." if not op else "Approve and record your name")
-            can = r["status"] == "ok" and not r.get("replay") and bool(op)
-            if st.button(f"Approve this plan as {op or '…'}", type="primary", disabled=not can, key="approve",
-                         icon=":material/check:", help=why):
-                ss.approved = {"by": op, "at": now()}
-                dlog.add_row(ss.run_id, LogRow(time=now(), who=op, step="approve", decision="approved",
-                                               inputs=[s.option_id for s in r["plan"].steps],
-                                               result=f"last person out at minute {r['plan'].last_person_out}"))
+            st.markdown("Every check passed with no warnings.")
+    with right:
+        st.markdown(f"**{len(plan.steps)} jobs for {len({s.unit for s in plan.steps})} teams.** "
+                    f"The last person should be out by minute {plan.last_person_out}.")
+        st.text_input("Your name", value=(ss.get("operator") or "").strip(), key="approve_name")
+        if st.button("Approve plan", type="primary", key="approve", icon=":material/check:", width="stretch", on_click=_approve):
+            if ss.approved:
                 st.rerun()
-        with st.popover("Ask for a change", icon=":material/edit_note:", key="change_pop"):
-            with st.container(key="change_card"):
-                with st.form("change_text", border=False):
-                    text = st.text_input("Say what changed", placeholder="Police team 1 is not available",
-                                         label_visibility="collapsed")
-                    if st.form_submit_button("Read this change") and text.strip():
-                        call = Caller()
-                        new = call("read_change", text, facts_list())
-                        ss.changes += new
-                        ss.ui_notices = list(call.notices)
-                        if "read_change" in call.samples_used:
-                            ss.ui_notices.append("The change reader is not connected yet: the change added is a SAMPLE, not read from your text.")
-                        make_the_plan(); st.rerun()
-            st.caption("Or pick the change yourself:")
-            kinds = {"close_road": "Close a road", "remove_unit": "A unit is not available",
-                     "reserve_unit": "Keep a unit in reserve", "dark_junction": "Junction signals are off",
-                     "doubt_fact": "Doubt a fact"}
-            units_named = {u: v["name"] for u, v in UNITS.items()}
-            targets = {"close_road": ROADS, "remove_unit": units_named, "reserve_unit": units_named,
-                       "dark_junction": {"junction_1": ZONES["junction_1"]}, "doubt_fact": {f: f for f in ss.facts}}
-            k = st.selectbox("Change", list(kinds), format_func=kinds.get, key="chg_kind")
-            t = st.selectbox("Which one", list(targets[k]), format_func=targets[k].get, key=f"chg_target_{k}")
-            if st.button("Apply this change", disabled=t is None, width="stretch"):
-                ss.changes.append(Change(kind=k, target=t, note=f"picked by {ss.get('operator') or 'operator'}"))
-                ss.ui_notices = []
-                make_the_plan(); st.rerun()
-            if ss.changes:
-                st.markdown("**Changes in force:** " + " ".join(f":gray-badge[{c.kind} {c.target}]" for c in ss.changes))
-                if st.button("Clear changes", width="stretch"):
-                    ss.changes = []; make_the_plan(); st.rerun()
-        if st.button("View full report", key="view_report", icon=":material/description:"):
+            st.error("Type your name to approve.")
+        st.caption("Your name and the time go into the decision record and cannot be edited.")
+
+
+@st.dialog("What changed?")
+def change_dialog():
+    with st.form("change_text", border=False):
+        text = st.text_input("Say it in your own words", placeholder="Fire engine 1 is not available")
+        if st.form_submit_button("Update the plan", type="primary", width="stretch") and text.strip():
+            call = Caller()
+            with st.spinner("Reading the change"):
+                new = call("read_change", text, facts_list())
+            ss.ui_notices = list(call.notices)
+            if "read_change" in call.samples_used:
+                ss.ui_notices.append("The change reader is not connected yet: the change added is a SAMPLE, not read from your text.")
+            if new:
+                ss.changes += new
+                ask("plan")
+                st.rerun()
+            st.warning(f'I didn\'t understand "{text.strip()}". Nothing was changed. Try naming the team or road.')
+    with st.expander("Pick the change from a list"):
+        kinds = {"remove_unit": "A team is not available", "close_road": "Close a road", "reserve_unit": "Keep a team in reserve",
+                 "dark_junction": "Junction signals are off", "doubt_fact": "Doubt a fact"}
+        targets = {"close_road": ROADS, "remove_unit": NAMES, "reserve_unit": NAMES,
+                   "dark_junction": {"junction_1": ZONES["junction_1"]},
+                   "doubt_fact": {f: NICE.get(f, f) for f in ss.facts if f not in ("report_text", "supported")}}
+        k = st.selectbox("Change", list(kinds), format_func=kinds.get, key="chg_kind")
+        t = st.selectbox("Which one", list(targets[k]), format_func=targets[k].get, key=f"chg_target_{k}")
+        if st.button("Apply this change", key="chg_apply", disabled=t is None, width="stretch"):
+            ss.changes.append(Change(kind=k, target=t, note=f"picked by {ss.get('operator') or 'operator'}"))
+            ss.ui_notices = []
+            ask("plan")
+            st.rerun()
+    if ss.changes:
+        st.markdown("**Changes in force:** " + ", ".join(
+            f"{kinds.get(c.kind, c.kind).lower()}: {live_view.plain(c.target)}" for c in ss.changes))
+        if st.button("Clear changes", key="chg_clear", width="stretch"):
+            ss.changes = []
+            ask("plan")
+            st.rerun()
+
+
+# ---------- work asked for by the last click ----------
+overlay = st.empty()          # always the first thing on the page, so the working screen never mixes with the rest
+todo = ss.pop("_do", None)
+if todo == "restart":
+    start_over()
+if todo == "replay":
+    play_replay()
+    st.rerun()
+if todo == "plan" and ready():
+    with overlay.container(key="busy"):
+        st.markdown("<h3>Making a safe plan</h3><p>The agents choose, the planner orders the jobs, and the checks and "
+                    "traffic test run. This can take a minute or two.</p>", unsafe_allow_html=True)
+        with st.spinner("Working", show_time=True):
+            make_the_plan()
+    st.rerun()
+
+r = ss.result
+if ss.view not in ("report", "phones") and not r:
+    ss.view = "report"
+
+# ---------- top bar ----------
+with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
+    place, kind = fact_value("place"), fact_value("incident_type")
+    about = " · ".join(str(x).capitalize() if i == 0 else str(x) for i, x in enumerate((kind, place)) if x and x != "unknown")
+    st.markdown('<div class="brand"><span class="name">City Response</span>'
+                f'<span class="sub">{e(about or "No active incident")}</span></div>', unsafe_allow_html=True, width="content")
+    st.space("stretch")
+    st.markdown('<span class="chip sim">Simulated exercise</span>', unsafe_allow_html=True, width="content")
+    notes = list(ss.ui_notices) + (list(r["notices"]) + list((r.get("compare") or {}).get("notes", [])) if r else [])
+    notes = list(dict.fromkeys(notes))
+    if fake:
+        notes.append("Sample answers, not real results, are used for: " + ", ".join(PLAIN.get(n, n) for n in fake))
+    if notes:
+        broken = any("failed" in n for n in notes)
+        with st.popover("A part failed" if broken else "Notes", icon=":material/warning:" if broken else ":material/info:",
+                        key="notes_bad" if broken else "notes_ok"):
+            for n in notes:
+                st.markdown(f"- {n}")
+    op = (ss.get("operator") or "").strip()
+    with st.popover(op or "Sign in", icon=":material/account_circle:", key="op_pop"):
+        st.text_input("Operator name", key="operator", placeholder="Your name")
+        st.caption("Needed to approve a plan. It is saved in the decision record.")
+    with st.popover("More", icon=":material/more_vert:", key="more_pop"):
+        st.button("Start over", key="top_restart", icon=":material/restart_alt:", width="stretch", on_click=ask, args=("restart",))
+        st.button("Replay a saved run (not live)", key="top_replay", icon=":material/history:", width="stretch",
+                  on_click=ask, args=("replay",))
+
+
+# ---------- the screens: one at a time ----------
+def report_view():
+    started = bool(ss.reports or facts_list())
+    left, right = (st.columns([1, 1], gap="large") if started else (st.container(key="solo"), None))
+    with left, st.container(key="pane_report"):
+        st.markdown(f'<div class="hero{" small" if started else ""}"><h1>{"Add to the report" if started else "What’s the emergency?"}</h1>'
+                    f'<p>{"New details are added to what is already known." if started else "Describe it in plain words. Tamil-English works too."}</p></div>',
+                    unsafe_allow_html=True)
+        with st.container(key="report_card"), st.form("report_form", border=False, clear_on_submit=True):
+            text = st.text_area("Report", label_visibility="collapsed", height=120,
+                                placeholder="Water has entered two houses at River View Road. 4 people are stuck inside…")
+            with st.container(horizontal=True, vertical_alignment="center", key="report_bar"):
+                st.caption("Ctrl+Enter to send")
+                st.space("stretch")
+                sent = st.form_submit_button("Read the report", icon=":material/arrow_upward:", key="read_report", type="primary")
+        st.markdown('<p class="or">Or fill in a department form</p>', unsafe_allow_html=True)
+        with st.container(horizontal=True, key="report_chips"):
+            for chip, label, icon in CHIPS:
+                if st.button(label, icon=":material/check:" if filled(chip) else icon, key=f"chip_{chip}"):
+                    DIALOGS[chip]()
+        for t in reversed(ss.reports[-3:]):
+            st.markdown(f'<div class="said">{e(t)}</div>', unsafe_allow_html=True)
+        if sent and not text.strip():
+            st.warning("Type what is happening first.")
+        elif sent:
+            with st.spinner("The agents are reading your report"):
+                read_the_report(text.strip())
+            st.rerun()
+    if not started:
+        return
+    with right, st.container(key="pane_known"):
+        if fact_value("supported") == "no":
+            st.error(AREA["refuse_text"], icon="⛔")
+        quick_question()
+        st.markdown("#### What we know")
+        rows = ""
+        for n, f in ss.facts.items():
+            if n in ("report_text", "supported"):
+                continue
+            v = ", ".join(ROADS.get(x, str(x)) for x in f.value) if isinstance(f.value, list) else str(f.value)
+            sure = {"High": ("ok", "Confirmed twice"), "Medium": ("mid", "One source")}.get(f.label, ("low", "Not known"))
+            if n in ("incident_type", "place") and f.label == "High":
+                sure = ("ok", "Clear")
+            rows += (f'<tr><th>{e(NICE.get(n, n.replace("_", " ").capitalize()))}</th><td>{e(v or "none")}</td>'
+                     f'<td><span class="sure {sure[0]}">{sure[1]}</span></td></tr>')
+        st.markdown(f'<table class="facts">{rows}</table>' if rows else
+                    "Nothing usable was found in that text. Try naming the place and what happened.", unsafe_allow_html=True)
+
+
+def quick_question():
+    if not ss.facts or fact_value("supported") == "no":
+        return
+    call = Caller()
+    q = call("next_question", facts_list())
+    if q is None or q.fact in ss.asked:
+        return
+
+    def answer(value):
+        set_fact(q.fact, value, "question")
+        ss.asked.append(q.fact)
+        if value in ("unknown", UNKNOWN):
+            ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}")
+        ss.result = ss.approved = None    # the facts changed: an old plan no longer fits
+        st.rerun()
+
+    with st.container(key="card_question"):
+        st.markdown(f'<div class="q"><small>{e(DEPTS.get(q.asked_by, str(q.asked_by).capitalize()))} asks</small>{e(q.text)}</div>', unsafe_allow_html=True)
+        answers = dict(q.answers)
+        if answers:
+            answers.setdefault(UNKNOWN, "unknown")
+            with st.container(horizontal=True, key="answers"):
+                for label, value in answers.items():
+                    if st.button(label, key=f"q_{q.fact}_{label}"):
+                        answer(value)
+        else:
+            with st.form(f"free_{q.fact}", border=False):
+                text = st.text_input("Answer", label_visibility="collapsed")
+                with st.container(horizontal=True):
+                    ok, no = st.form_submit_button("Save answer", type="primary"), st.form_submit_button(UNKNOWN)
+                if ok and text.strip():
+                    answer(text.strip())
+                if no:
+                    answer("unknown")
+        st.caption(f"If you don't know: {q.if_unknown}")
+        if "next_question" in call.samples_used:
+            st.caption("SAMPLE: the question part is not connected yet.")
+
+
+def headline():
+    """One line that says what came out, beside what the departments would have done alone."""
+    plan, c = r["plan"], r.get("compare") or {}
+    chips = ""
+    if r.get("replay"):
+        chips += '<span class="chip amber">Replay of a saved run, not live</span>'
+    if r.get("samples_used"):
+        chips += '<span class="chip amber">Contains sample data</span>'
+    if ss.approved and not r.get("replay"):
+        chips += f'<span class="chip green">Approved by {e(ss.approved["by"])} at {e(ss.approved["at"])}</span>'
+    if r["status"] == "ok":
+        title = f"Everyone out by minute {plan.last_person_out}"
+        ours, alone = c.get("ours"), c.get("alone")
+        if ss.changes and not r.get("replay"):       # the "working alone" plan does not know about live changes
+            kinds = {"remove_unit": "{} not available", "close_road": "{} closed", "reserve_unit": "{} kept in reserve",
+                     "dark_junction": "signals off at {}", "doubt_fact": "{} in doubt"}
+            n = ours["unsafe_entries"] if ours else None
+            sub = (f"<b>{n} unsafe entries.</b> " if n is not None else "") + "Updated for: " + e("; ".join(
+                kinds.get(c.kind, c.kind + " {}").format(live_view.plain(c.target)) for c in ss.changes)) + "."
+        elif ours and alone:
+            n, m = ours["unsafe_entries"], alone["unsafe_entries"]
+            last = "never" if alone["last_person_out"] is None else f"minute {alone['last_person_out']}"
+            sub = (f"<b>{n} unsafe entries.</b> Departments working alone: {last}, with "
+                   f"<b>{m} unsafe entr{'y' if m == 1 else 'ies'}</b>.")
+        else:
+            sub = e(r["message"])
+    elif r["status"] == "hold":
+        title, sub = "No safe plan yet. All teams hold.", e(live_view.short(live_view.plain(r["message"]), 260))
+    else:
+        title, sub = "Outside this demo area", e(r["message"])
+    st.markdown(f'<div class="headline {r["status"]}"><div><h1>{e(title)}</h1><p>{sub}</p></div><div class="chips">{chips}</div></div>',
+                unsafe_allow_html=True)
+
+
+def gantt(plan):
+    """Every team on one time axis. Hover a bar for the details."""
+    end = max(s.end for s in plan.steps)
+    step = next(x for x in (5, 10, 15, 20, 30, 60) if end / x <= 8)
+    ticks = "".join(f'<i style="left:{100 * t / end:.2f}%"><span>{t}</span></i>' for t in range(0, end + 1, step))
+    by_unit = {}
+    for s in plan.steps:
+        by_unit.setdefault(s.unit, []).append(s)
+    rows = ""
+    for u, steps in sorted(by_unit.items(), key=lambda x: (min(s.start for s in x[1]), x[0])):
+        bars = ""
+        for s in steps:
+            x, w = 100 * s.start / end, 100 * (s.end - s.start) / end
+            alone = len(steps) == 1                  # a short bar gets its name beside it, if nothing is in the way
+            cls = " thin" + (" left" if x + w > 62 else "") if w < 26 and alone else ""
+            bars += (f'<div class="bar{cls}" tabindex="0" style="left:{x:.2f}%;width:{w:.2f}%;--c:{DEPT_COLOR[s.department]}" '
+                     f'title="{e(s.action)}&#10;Minute {s.start} to {s.end}"><span>{e(s.action)}</span></div>')
+        rows += f'<div class="row"><b>{e(unit_name(u))}</b><div class="track">{bars}</div></div>'
+    out = plan.last_person_out
+    mark = (f'<div class="row over"><b></b><div class="track"><em style="left:{100 * out / end:.2f}%"></em></div></div>' if out else "")
+    legend = "".join(f'<span><i style="background:{DEPT_COLOR[d]}"></i>{DEPTS[d]}</span>' for d in DEPTS
+                     if any(s.department == d for s in plan.steps))
+    st.markdown(f'<div class="gantt"><div class="row axis"><b>Minute</b><div class="track">{ticks}</div></div>{rows}{mark}</div>'
+                f'<div class="legend">{legend}<span><i class="out"></i>Last person out</span></div>', unsafe_allow_html=True)
+
+
+def use_plan(i):
+    o = r["options"][i]
+    for k in ("plan", "verdicts", "warnings", "arrivals", "history", "message", "map_run"):
+        r[k] = o.get(k)
+    r["chosen"] = i
+    if r.get("compare") and o.get("score"):
+        r["compare"]["ours"] = o["score"]
+    ss.approved = None
+
+
+def plan_view():
+    headline()
+    plan, opts = r["plan"], r.get("options") or []
+    if r["status"] == "hold":
+        with st.container(key="pane_hold"):
+            st.markdown("#### Where each team waits")
+            st.dataframe(pd.DataFrame([{"Team": h["name"], "Wait at": h["waiting_point"]} for h in r["hold"]]),
+                         hide_index=True, width="stretch")
+        return
+    if r["status"] != "ok" or not plan.steps:
+        return
+    left, right = st.columns([1.9, 1], gap="medium")
+    with left, st.container(key="pane_time"):
+        if len(opts) > 1 and not ss.approved and not r.get("replay"):
+            chosen = r.get("chosen", 0)
+            with st.container(horizontal=True, vertical_alignment="center", key="choice"):
+                for i, o in enumerate(opts):
+                    st.button(f"Plan {o['n']} · minute {o['last_person_out']}", key=f"choose_{i}", on_click=use_plan, args=(i,),
+                              type="primary" if i == chosen else "secondary")
+            diff = opts[chosen]["differs"] or opts[1 - chosen]["differs"]
+            st.caption(("This plan: " if opts[chosen]["differs"] else f"Plan {opts[1 - chosen]['n']} would instead: ") + "; ".join(diff))
+        gantt(plan)
+    with right, st.container(key="pane_jobs"):
+        live = [d for d in DEPTS if any(s.department == d for s in plan.steps)]
+        short = {"police": "Police", "eb": "EB", "fire_rescue": "Fire", "flood": "Flood"}
+        d = st.segmented_control("Department", ["all"] + live, format_func=lambda x: short.get(x, "All"), default="all",
+                                 key="jobs_dept", label_visibility="collapsed", width="stretch") or "all"
+        st.markdown("".join(
+            f'<div class="job" style="--c:{DEPT_COLOR[s.department]}"><span>{s.start}–{s.end}</span><div><b>{e(s.action)}</b>'
+            f'<small>{e(unit_name(s.unit))}, {e(ZONES.get(s.zone, s.zone))}</small>'
+            + (f'<small>Waits for: {e(waits(s))}</small>' if s.needs else "") + "</div></div>"
+            for s in plan.steps if d in ("all", s.department)), unsafe_allow_html=True)
+
+
+def waits(step):
+    """The jobs that make this job's needs true, in plain words."""
+    names = []
+    for n in step.needs:
+        who = [s.action for s in r["plan"].steps if n in s.gives]
+        names.append((who[0][0].lower() + who[0][1:]) if who else live_view.plain(n.replace(":", " ")))
+    return "; ".join(dict.fromkeys(names))
+
+
+def map_view():
+    with st.container(key="pane_map"):
+        modes = ["Teams moving", "People and roads"]
+        can = r["plan"].status == "ok" and r["plan"].steps and not r.get("replay")
+        pick_box, *rest = st.columns([1.3, 3, .8], vertical_alignment="center", gap="large")
+        mode = modes[1]
+        if can:
+            mode = pick_box.segmented_control("Map", modes, default=modes[0], key="map_mode", label_visibility="collapsed") or modes[0]
+        if mode == modes[0]:
+            live_view.city_map(r, NAMES, rest)
+            return
+        from module2_city import screen as city_screen
+        deck = city_screen.city_map(r.get("closed_roads"), r.get("dark_junctions"), r["plan"], facts=r.get("facts"))
+        if not deck:
+            st.info("The map data is not available.")
+            return
+        st.pydeck_chart(deck, height=520)
+        st.caption("Red ring: the incident. Lines: the road each team drives. Purple: closed roads. Amber: roads likely hit too. "
+                   "Heat: where people live.")
+
+
+def agents_view():
+    hist = r.get("history", [])
+    if not hist:
+        st.info("The agents were not asked for this run.")
+        return
+    blocked = [any(v.result == "block" for v in h["verdicts"]) for h in hist]
+    label = {i: f"Try {h['try']}: {'blocked' if blocked[i] else 'passed'}" for i, h in enumerate(hist)}
+    with st.container(key="pane_agents"):
+        with st.container(horizontal=True, vertical_alignment="center", key="tries"):
+            i = st.segmented_control("Try", list(label), format_func=label.get, default=0, key=f"try_{ss.run_id}_{r.get('chosen', 0)}",
+                                     label_visibility="collapsed")
+            st.space("stretch")
+            live_view.ai_chip(r)
+        live_view.one_try(r, NAMES, 0 if i is None else i)
+
+
+with st.container(key=f"view_{ss.view}"):
+    if ss.view == "phones" and board:
+        board.render(r, ss)
+    else:
+        {"plan": plan_view, "map": map_view, "agents": agents_view}.get(ss.view, report_view)()
+
+# ---------- the floating bar, and one main action ----------
+NAV = [("report", "Report", ":material/campaign:"), ("plan", "Plan", ":material/view_timeline:"),
+       ("map", "Map", ":material/map:"), ("agents", "Agents", ":material/forum:")]
+if board:
+    NAV.append(("phones", "Phones", ":material/phone_iphone:"))
+with st.container(horizontal=True, vertical_alignment="center", key="dock"):
+    with st.container(horizontal=True, vertical_alignment="center", key="dockbar"):
+        for v, label, icon in NAV:
+            on = ss.view == v
+            st.button(label, icon=icon, key=f"nav_{v}", type="primary" if on else "secondary", on_click=go, args=(v,),
+                      disabled=v != "report" and not r, help=None if on else label if r or v == "report" else f"{label}: make a plan first")
+        if st.button("Record", icon=":material/description:", key="nav_record", disabled=not r, help="Full report and decision record"):
             report_dialog()
+    if not r:
+        st.button("Make the plan", icon=":material/route:", key="make_plan", disabled=not ready(), on_click=ask, args=("plan",),
+                  help=None if ready() else "Needs the incident type and the place first")
+    elif not why_not(r) and not ss.approved:
+        if st.button("Change", icon=":material/edit_note:", key="fab_change2", help="Something changed? Update the plan"):
+            change_dialog()
+        if st.button("Approve", icon=":material/check:", key="fab_approve"):
+            approve_dialog()
+    elif r.get("replay"):
+        st.button("New incident", icon=":material/add:", key="fab_new", on_click=ask, args=("restart",))
+    else:
+        if st.button("Change", icon=":material/edit_note:", key="fab_change", help="Something changed? Update the plan"):
+            change_dialog()
