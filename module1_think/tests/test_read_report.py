@@ -246,3 +246,40 @@ class PlaceAndFire(unittest.TestCase):
         k, notes = reader.check_raw({"facts": [item("incident_type", "fire", "power line sparking")]},
                                     "power line sparking")
         self.assertEqual(k["incident_type"][0], "unknown")
+
+
+class GroupC_NamedRoads(unittest.TestCase):
+    def roads(self, text):
+        with no_key():
+            f = by_name(read_report(text, []))
+        return f["closed_roads"].value if "closed_roads" in f else None
+
+    def test_range(self):
+        self.assertEqual(self.roads("Fire on River View Road, roads 1 to 8 flooded"),
+                         [f"road_{i}" for i in range(1, 9)])
+
+    def test_single(self):
+        self.assertEqual(self.roads("Fire on River View Road. Road 3 is blocked."), ["road_3"])
+
+    def test_list(self):
+        self.assertEqual(self.roads("Roads 3, 4 and 5 are closed"), ["road_3", "road_4", "road_5"])
+
+    def test_by_name_from_roads_json(self):
+        named = reader.ROADS + [{"id": "road_7x", "name": "Lake View Road", "edges": []}]
+        with mock.patch.object(reader, "ROADS", named), \
+                mock.patch.object(reader, "ROAD_IDS", [r["id"] for r in named]):
+            self.assertEqual(self.roads("Lake View Road is under water"), ["road_7x"])
+
+    def test_unknown_name_left_out(self):
+        self.assertIsNone(self.roads("Lake View Road is under water"))      # not in roads.json yet: asked later
+
+    def test_count_without_names_left_out(self):
+        self.assertIsNone(self.roads("Fire on River View Road, 8 roads blocked"))
+
+    def test_named_road_without_closure_word(self):
+        self.assertIsNone(self.roads("Fire on River View Road, come by road 2"))
+
+    def test_quote_saved(self):
+        with no_key():
+            f = by_name(read_report("Fire on River View Road. Road 3 is blocked.", []))
+        self.assertIn('"Road 3 is blocked."', f["closed_roads"].source)

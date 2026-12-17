@@ -4,8 +4,10 @@ The AI (or, without it, a keyword reader) proposes raw facts, each with the exac
 Code then checks that those words really are in the report and really say that value. The quoted words are
 saved in the fact's source so the operator can see them.
 """
+import json
 import re
 import time
+from pathlib import Path
 from difflib import SequenceMatcher
 from typing import Any, Optional
 
@@ -13,7 +15,9 @@ from shared.shapes import Fact
 from . import ai
 from .questions import AREA, OTHER
 
-ROAD_IDS = [f"road_{i}" for i in range(1, 13)]
+ROADS = json.loads((Path(__file__).resolve().parent.parent / "data" / "roads.json").read_text(encoding="utf-8"))
+ROAD_IDS = [r["id"] for r in ROADS]
+CLOSED_WORDS = r"block\w*|closed|clos\w*|flood\w*|under ?water|water ?logged|jam\w*|shut|impassable|submerged|cut off"
 NUM_WORDS = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
     "seventeen eighteen nineteen twenty".split())}
@@ -101,8 +105,37 @@ def numbers_in(quote: str) -> set[int]:
     return found
 
 
+def roads_mentioned(text) -> list[str]:
+    """Road ids named in the text: "road 3", "roads 1 to 8", "roads 3, 4 and 5", or a name from data/roads.json."""
+    low, nums = text.lower(), set()
+    for a, b in re.findall(r"\broads?\s+(\d+)\s*(?:to|-|–|through|till|until)\s*(?:road\s*)?(\d+)", low):
+        nums |= set(range(int(a), int(b) + 1))
+    for group in re.findall(r"\broads?\s+(\d+(?:\s*(?:,|and|&|\s)\s*(?:road\s*)?\d+)+)", low):
+        nums |= {int(n) for n in re.findall(r"\d+", group)}
+    nums |= {int(n) for n in re.findall(r"\broad[ _]?(\d+)\b", low)}
+    ids = {f"road_{n}" for n in nums}
+    for r in ROADS:
+        name = _norm(r.get("name", ""))
+        if name and not re.fullmatch(r"road \d+", name) and name in _norm(text):
+            ids.add(r["id"])
+    return sorted(i for i in ids if i in ROAD_IDS)
+
+
+def closed_roads_in(text):
+    """(road ids, quote): roads named in a sentence that also says they are blocked, closed or flooded."""
+    ids, parts = set(), []
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        if re.search(CLOSED_WORDS, sentence.lower()) and (found := roads_mentioned(sentence)):
+            ids |= set(found)
+            parts.append(sentence)
+    if not ids:
+        return [], ""
+    start, end = text.index(parts[0]), text.index(parts[-1]) + len(parts[-1])
+    return sorted(ids), text[start:end]
+
+
 def _road_named(text, road_id):
-    return bool(re.search(rf"\broad[ _]?{road_id.split('_')[1]}\b", text.lower()))
+    return road_id in roads_mentioned(text)
 
 
 def second_caller_parts(text: str) -> list[str]:
@@ -212,9 +245,9 @@ def keyword_reader(text: str) -> dict:
         if d in low:
             add("water_depth", d, d)
             break
-    roads = [r for r in ROAD_IDS if _road_named(text, r)]
+    roads, quote = closed_roads_in(text)
     if roads:
-        add("closed_roads", roads, r"\broad[ _]?\d+")
+        facts.append({"name": "closed_roads", "value": roads, "quote": quote, "second_caller_quote": ""})
     add("crowd", "yes", r"\bcrowd")
     return {"facts": facts}
 
