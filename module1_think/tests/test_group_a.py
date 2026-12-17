@@ -122,3 +122,46 @@ class A4_FixNeedOnlyIfAvailable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CodeRewritesReasonWhenItChangesTheChoice(unittest.TestCase):
+    def test_moved_unit_gets_code_sentence(self):
+        def ask(system, *a, **k):
+            if "police agent" in system:
+                return {"picks": {"POL_CLEAR": {"option_id": "POL_CLEAR", "unit": "police_2", "main_reason": "fastest",
+                                                "reason": "AI SENTENCE clear"},
+                                  "POL_HOLD": {"option_id": "POL_HOLD", "unit": "police_2", "main_reason": "fastest",
+                                               "reason": "AI SENTENCE Police 2 reaches the junction first."}}}, "t"
+            return None, "no key: test"
+        with mock.patch.object(ai, "ask_json", ask):
+            p = by_id(propose(F, T, [], [], []))
+        hold = p["POL_HOLD"]
+        self.assertEqual(hold.unit, "police_1")
+        self.assertNotIn("AI SENTENCE", hold.reason)
+        self.assertTrue(hold.reason.startswith("Reason written by code: police_2 already has another job"))
+        self.assertIn("Traffic police team 1 ready at minute 5", hold.reason)
+        self.assertIn("AI SENTENCE clear", p["POL_CLEAR"].reason)          # untouched job keeps the AI sentence
+
+    def test_moved_fallback_keeps_fallback_label(self):
+        with no_key():
+            p = by_id(propose(F, T, [], [], []))
+        moved = [x for x in p.values() if "already has another job" in x.reason]
+        self.assertTrue(moved)
+        for x in moved:
+            self.assertTrue(x.reason.startswith("Fallback, AI not used"))
+            self.assertIn(x.unit.replace("_", " ").split()[0], x.reason.lower())
+
+    def test_switched_option_drops_ai_sentence(self):
+        def ask(system, *a, **k):
+            if "eb agent" in system:
+                return {"picks": {"EB_CUT": {"option_id": "EB_WHOLE", "unit": "eb_control", "main_reason": "fastest",
+                                             "reason": "AI SENTENCE whole feeder"},
+                                  "EB_TEST": {"option_id": "EB_TEST", "unit": "eb_tester",
+                                              "main_reason": "only_option_left", "reason": "AI SENTENCE test"}}}, "t"
+            return None, "no key: test"
+        with mock.patch.object(ai, "ask_json", ask):
+            p = by_id(propose(F, T, W1, [], []))
+        switched = next(x for x in p.values() if x.department == "eb" and x.option_id != "EB_TEST")
+        self.assertNotEqual(switched.option_id, "EB_WHOLE")
+        self.assertTrue(switched.reason.startswith("Switched from EB_WHOLE by code"))
+        self.assertNotIn("AI SENTENCE", switched.reason)
