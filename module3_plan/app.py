@@ -130,6 +130,7 @@ def make_the_plan():
     dlog.add_rows(ss.run_id, rows + r["log"])
     r["replay"] = False
     ss.result, ss.approved, ss.view = r, None, "plan"
+    ss["playing"], ss["line_minute"], ss["station"] = False, 0, "all"
 
 
 def play_replay():
@@ -144,10 +145,11 @@ def play_replay():
             time.sleep(0.8)
         box.update(label="Saved run played", state="complete")
     ss.result, ss.approved, ss.run_id, ss.view = r, None, None, "plan"
+    ss["playing"], ss["line_minute"], ss["station"] = False, 0, "all"
 
 
 def start_over():
-    for k in ("facts", "changes", "asked", "guesses", "result", "run_id", "approved", "ui_notices", "reports", "view"):
+    for k in ("facts", "changes", "asked", "guesses", "result", "run_id", "approved", "ui_notices", "reports", "view", "ops"):
         ss.pop(k, None)
     st.rerun()
 
@@ -281,6 +283,7 @@ def why_not(r):
 
 def go(view):
     ss.view = view
+    ss["playing"] = False
 
 
 def ask(what):
@@ -529,7 +532,7 @@ if todo == "plan" and ready():
     st.rerun()
 
 r = ss.result
-if ss.view not in ("report", "phones") and not r:
+if ss.view != "report" and not r:
     ss.view = "report"
 
 # ---------- top bar ----------
@@ -562,6 +565,10 @@ with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
 
 # ---------- the screens: one at a time ----------
 def report_view():
+    if ss.get("ops") and ss["ops"]["finished"] is None:
+        st.info("Teams are at work. Record what changes on the Phones screen, so finished work is kept.", icon=":material/phone_iphone:")
+        st.markdown("".join(f'<div class="said">{e(t)}</div>' for t in ss.reports), unsafe_allow_html=True)
+        return
     started = bool(ss.reports or facts_list())
     left, right = (st.columns([1, 1], gap="large") if started else (st.container(key="solo"), None))
     with left, st.container(key="pane_report"):
@@ -682,30 +689,132 @@ def headline():
                 unsafe_allow_html=True)
 
 
-def gantt(plan):
-    """Every team on one time axis. Hover a bar for the details."""
-    end = max(s.end for s in plan.steps)
-    step = next(x for x in (5, 10, 15, 20, 30, 60) if end / x <= 8)
-    ticks = "".join(f'<i style="left:{100 * t / end:.2f}%"><span>{t}</span></i>' for t in range(0, end + 1, step))
-    by_unit = {}
-    for s in plan.steps:
-        by_unit.setdefault(s.unit, []).append(s)
+def track_stops(steps, plan, whole):
+    """The stops on the line, top to bottom: each job where it starts, then everyone out, then the end."""
+    stops = [{"at": s.start, "kind": "job", "s": s} for s in steps]
+    if whole and plan.last_person_out is not None:
+        stops.append({"at": plan.last_person_out, "kind": "out"})
+    stops.append({"at": max(s.end for s in steps), "kind": "end"})
+    stops.sort(key=lambda x: (x["at"], {"job": 0, "out": 1, "end": 2}[x["kind"]]))
+    y = 0
+    for i, x in enumerate(stops):
+        x["y"] = y
+        later = stops[i + 1]["at"] - x["at"] if i + 1 < len(stops) else 0
+        x["h"] = (92 if x["kind"] == "job" else 60) + min(later, 8) * 7      # a longer wait is a longer stretch of line
+        y += x["h"]
+    return stops, y
+
+
+def marker_y(stops, minute):
+    """Where the marker sits on the line at this minute."""
+    before = [x for x in stops if x["at"] <= minute]
+    if not before:
+        return 0
+    here = before[-1]
+    after = next((x for x in stops if x["at"] > minute), None)
+    if after is None:
+        return here["y"]
+    return here["y"] + (after["y"] - here["y"]) * (minute - here["at"]) / (after["at"] - here["at"])
+
+
+def rail(plan, dept, minute):
+    """The plan as a train line: start on the left, the job in the middle, done on the right."""
+    steps = [s for s in plan.steps if dept in ("all", s.department)]
+    stops, height = track_stops(steps, plan, dept == "all")
+    top = marker_y(stops, minute)
     rows = ""
-    for u, steps in sorted(by_unit.items(), key=lambda x: (min(s.start for s in x[1]), x[0])):
-        bars = ""
-        for s in steps:
-            x, w = 100 * s.start / end, 100 * (s.end - s.start) / end
-            alone = len(steps) == 1                  # a short bar gets its name beside it, if nothing is in the way
-            cls = " thin" + (" left" if x + w > 62 else "") if w < 26 and alone else ""
-            bars += (f'<div class="bar{cls}" tabindex="0" style="left:{x:.2f}%;width:{w:.2f}%;--c:{DEPT_COLOR[s.department]}" '
-                     f'title="{e(s.action)}&#10;Minute {s.start} to {s.end}"><span>{e(s.action)}</span></div>')
-        rows += f'<div class="row"><b>{e(unit_name(u))}</b><div class="track">{bars}</div></div>'
-    out = plan.last_person_out
-    mark = (f'<div class="row over"><b></b><div class="track"><em style="left:{100 * out / end:.2f}%"></em></div></div>' if out else "")
-    legend = "".join(f'<span><i style="background:{DEPT_COLOR[d]}"></i>{DEPTS[d]}</span>' for d in DEPTS
-                     if any(s.department == d for s in plan.steps))
-    st.markdown(f'<div class="gantt"><div class="row axis"><b>Minute</b><div class="track">{ticks}</div></div>{rows}{mark}</div>'
-                f'<div class="legend">{legend}<span><i class="out"></i>Last person out</span></div>', unsafe_allow_html=True)
+    for x in stops:
+        past = "past" if x["at"] < minute else ""
+        if x["kind"] == "job":
+            s = x["s"]
+            state = "done" if minute >= s.end else "on" if minute >= s.start else ""
+            wait = f'<small class="wait" title="{e(waits(s))}">Waits for: {e(waits(s))}</small>' if s.needs else ""
+            rows += (f'<div class="stop {state}" style="top:{x["y"]}px;--c:{DEPT_COLOR[s.department]}"><time>{s.start}</time><i></i>'
+                     f'<div><b>{e(s.action)}</b><small>{e(unit_name(s.unit))} · {e(ZONES.get(s.zone, s.zone))}</small>{wait}</div>'
+                     f'<time>{s.end}</time></div>')
+        else:
+            name = "Last person out" if x["kind"] == "out" else "All jobs done" if dept == "all" else "This department is done"
+            rows += (f'<div class="stop last {"done" if minute >= x["at"] else ""}" style="top:{x["y"]}px;--c:{"#8e1b87" if x["kind"] == "out" else "#43297a"}">'
+                     f'<time>{x["at"]}</time><i></i><div><b>{name}</b></div><time></time></div>')
+    line = stops[-1]["y"]
+    busy = sum(s.start <= minute < s.end for s in steps)
+    say = ("All done" if minute >= stops[-1]["at"] else f"{busy} team{'' if busy == 1 else 's'} working" if busy
+           else "Teams on the way" if not any(s.end <= minute for s in steps) else "Next team getting ready")
+    st.markdown(
+        '<div class="line-head"><span>Start<small>minute</small></span><b>' + f'Minute {minute}: {say.lower()}' + '</b><span>Done<small>minute</small></span></div>'
+        f'<div class="line" style="height:{height}px"><div class="rail" style="height:{line + 18}px"></div>'
+        f'<div class="rail gone" style="height:{top + 9:.0f}px"></div>{rows}'
+        f'<div class="train" style="top:{top - 9:.0f}px"><span class="cab">{minute}</span></div></div>',
+        unsafe_allow_html=True)
+    if ss.get("playing"):                    # keep the marker in sight while it moves
+        try:
+            st.html(f"<script>/*{minute}*/document.querySelector('.st-key-line_box')?.scrollTo({{top:{max(0, top - 150):.0f},behavior:'smooth'}})</script>",
+                    unsafe_allow_javascript=True)
+        except TypeError:                    # an older Streamlit: no automatic scrolling
+            pass
+
+
+def stations(plan):
+    """Department stations on one line. Tap one to see only its jobs."""
+    firsts = sorted((min(s.start for s in plan.steps if s.department == d), d) for d in DEPTS
+                    if any(s.department == d for s in plan.steps))
+    names = {"all": "All", "police": "Police", "eb": "EB (power)", "fire_rescue": "Fire and Rescue", "flood": "Flood"}
+    order = ["all"] + [d for _, d in firsts]
+    if ss.get("station") not in order:
+        ss["station"] = "all"
+    with st.container(horizontal=True, key="stations", gap=None):
+        for d in order:
+            n = sum(d in ("all", s.department) for s in plan.steps)
+            st.button(f"{names[d]} · {n}", key=f"station_{d}", width="stretch", on_click=ss.__setitem__, args=("station", d),
+                      type="primary" if ss["station"] == d else "secondary")
+    return ss["station"]
+
+
+def _play():
+    end = max(s.end for s in ss.result["plan"].steps)
+    if not ss.get("playing") and ss.get("line_minute", 0) >= end:
+        ss["line_minute"] = 0
+    ss["playing"] = not ss.get("playing")
+
+
+def timeline():
+    """The line and what happens at the chosen minute. Redraws by itself while it plays."""
+    plan = ss.result["plan"]
+    end = max(s.end for s in plan.steps)
+    ss["line_minute"] = min(ss.get("line_minute", 0), end)
+    if ss.get("playing"):
+        if ss["line_minute"] >= end:
+            ss["playing"] = False
+            st.rerun()
+        ss["line_minute"] += 1
+    left, right = st.columns([1.9, 1], gap="medium")
+    with left, st.container(key="pane_time"):
+        dept = stations(plan)
+        line = st.container(key="line_box")
+    with right, st.container(key="pane_jobs"):
+        with st.container(horizontal=True, vertical_alignment="center", key="play_row"):
+            st.markdown(f'<div class="clock">Minute {ss["line_minute"]}<small>of {end}, plan preview, not live</small></div>', unsafe_allow_html=True)
+            st.space("stretch")
+            if st.button("Pause" if ss.get("playing") else "Play", key="play", on_click=_play,
+                         icon=":material/pause:" if ss.get("playing") else ":material/play_arrow:"):
+                st.rerun()
+        minute = st.slider("Minute", 0, end, key="line_minute", label_visibility="collapsed")
+        on = [s for s in plan.steps if s.start <= minute < s.end]
+        nxt = sorted((s for s in plan.steps if s.start > minute), key=lambda s: s.start)[:3]
+        done = sum(s.end <= minute for s in plan.steps)
+
+        def jobs(title, steps, empty, when):
+            body = "".join(f'<div class="job" style="--c:{DEPT_COLOR[s.department]}"><span>{when(s)}</span><div><b>{e(s.action)}</b>'
+                           f'<small>{e(unit_name(s.unit))}</small></div></div>' for s in steps) or f'<p class="none">{empty}</p>'
+            st.markdown(f"<h4>{title}</h4>{body}", unsafe_allow_html=True)
+
+        jobs("Working now", on, "Nobody is working at this minute.", lambda s: f"{s.end - minute} min left")
+        if nxt:
+            jobs("Starts next", nxt, "", lambda s: f"in {s.start - minute} min")
+        st.markdown(f'<div class="meter"><i style="width:{100 * done / len(plan.steps):.0f}%"></i></div>'
+                    f'<p class="none">{done} of {len(plan.steps)} jobs done</p>', unsafe_allow_html=True)
+    with line:
+        rail(plan, dept, minute)
 
 
 def use_plan(i):
@@ -715,7 +824,7 @@ def use_plan(i):
     r["chosen"] = i
     if r.get("compare") and o.get("score"):
         r["compare"]["ours"] = o["score"]
-    ss.approved = None
+    ss.approved, ss["playing"], ss["line_minute"] = None, False, 0
 
 
 def plan_view():
@@ -729,27 +838,15 @@ def plan_view():
         return
     if r["status"] != "ok" or not plan.steps:
         return
-    left, right = st.columns([1.9, 1], gap="medium")
-    with left, st.container(key="pane_time"):
-        if len(opts) > 1 and not ss.approved and not r.get("replay"):
-            chosen = r.get("chosen", 0)
-            with st.container(horizontal=True, vertical_alignment="center", key="choice"):
-                for i, o in enumerate(opts):
-                    st.button(f"Plan {o['n']} · minute {o['last_person_out']}", key=f"choose_{i}", on_click=use_plan, args=(i,),
-                              type="primary" if i == chosen else "secondary")
-            diff = opts[chosen]["differs"] or opts[1 - chosen]["differs"]
-            st.caption(("This plan: " if opts[chosen]["differs"] else f"Plan {opts[1 - chosen]['n']} would instead: ") + "; ".join(diff))
-        gantt(plan)
-    with right, st.container(key="pane_jobs"):
-        live = [d for d in DEPTS if any(s.department == d for s in plan.steps)]
-        short = {"police": "Police", "eb": "EB", "fire_rescue": "Fire", "flood": "Flood"}
-        d = st.segmented_control("Department", ["all"] + live, format_func=lambda x: short.get(x, "All"), default="all",
-                                 key="jobs_dept", label_visibility="collapsed", width="stretch") or "all"
-        st.markdown("".join(
-            f'<div class="job" style="--c:{DEPT_COLOR[s.department]}"><span>{s.start}–{s.end}</span><div><b>{e(s.action)}</b>'
-            f'<small>{e(unit_name(s.unit))}, {e(ZONES.get(s.zone, s.zone))}</small>'
-            + (f'<small>Waits for: {e(waits(s))}</small>' if s.needs else "") + "</div></div>"
-            for s in plan.steps if d in ("all", s.department)), unsafe_allow_html=True)
+    if len(opts) > 1 and not ss.approved and not r.get("replay"):
+        chosen = r.get("chosen", 0)
+        diff = opts[chosen]["differs"] or opts[1 - chosen]["differs"]
+        with st.container(horizontal=True, vertical_alignment="center", key="choice"):
+            for i, o in enumerate(opts):
+                st.button(f"Plan {o['n']} · minute {o['last_person_out']}", key=f"choose_{i}", on_click=use_plan, args=(i,),
+                          type="primary" if i == chosen else "secondary")
+            st.caption(("This plan: " if opts[chosen]["differs"] else f"Plan {opts[1 - chosen]['n']}: ") + "; ".join(diff))
+    st.fragment(timeline, run_every=0.8 if ss.get("playing") else None)()
 
 
 def waits(step):
@@ -820,11 +917,25 @@ with st.container(horizontal=True, vertical_alignment="center", key="dock"):
     if not r:
         st.button("Make the plan", icon=":material/route:", key="make_plan", disabled=not ready(), on_click=ask, args=("plan",),
                   help=None if ready() else "Needs the incident type and the place first")
+    elif board and ss.get("ops"):
+        if ss["ops"]["pending"]:
+            if st.button("Approve new plan", icon=":material/check:", key="fab_approve"):
+                board.approve(r, ss)
+                ss.view = "phones"
+                st.rerun()
+        elif ss["ops"]["finished"] is not None or ss["ops"]["hold"]:
+            st.button("New incident", icon=":material/add:", key="fab_new", on_click=ask, args=("restart",))
     elif not why_not(r) and not ss.approved:
         if st.button("Change", icon=":material/edit_note:", key="fab_change2", help="Something changed? Update the plan"):
             change_dialog()
         if st.button("Approve", icon=":material/check:", key="fab_approve"):
             approve_dialog()
+    elif board and ss.approved:
+        if st.button("Send to phones", icon=":material/send_to_mobile:", key="fab_send", help="Every department gets its own jobs"):
+            with st.spinner("Sending"):
+                board.dispatch(r, ss)
+            ss.view = "phones"
+            st.rerun()
     elif r.get("replay"):
         st.button("New incident", icon=":material/add:", key="fab_new", on_click=ask, args=("restart",))
     else:
