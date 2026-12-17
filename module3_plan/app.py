@@ -68,6 +68,36 @@ button:disabled, button[kind="primary"]:disabled { opacity: .45; box-shadow: non
 .step .dept { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; margin-right: 10px; }
 .step .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .step code { font-size: .78rem; }
+
+/* ---- report box (Gemini-style) ---- */
+.st-key-report_section { max-width: 800px; margin: 0 auto 1.5rem; }
+.rb-hero { text-align: center; margin: 2.2rem 0 1.4rem; }
+.rb-hero h2 { font-size: 2.4rem; font-weight: 300; letter-spacing: -0.02em; margin: 0; padding: 0; }
+.rb-hero p { color: #6b7280; font-size: .95rem; margin: .35rem 0 0; }
+.st-key-report_card { background: #fff; border: 1px solid #e5e7eb; border-radius: 24px; padding: 14px 14px 10px 18px;
+  box-shadow: 0 4px 20px rgba(17,24,39,.06); transition: border-color .15s ease, box-shadow .15s ease; gap: .25rem; }
+.st-key-report_card:focus-within { border-color: #4f46e5; box-shadow: 0 0 0 4px rgba(79,70,229,.12), 0 4px 20px rgba(17,24,39,.06); }
+.st-key-report_card [data-testid="stTextArea"] [data-baseweb="textarea"],
+.st-key-report_card [data-testid="stTextArea"] [data-baseweb="base-input"],
+.st-key-report_card [data-testid="stTextArea"] [data-baseweb="textarea"]:focus-within {
+  border: none !important; outline: none !important; box-shadow: none !important; background: #fff !important; border-radius: 0; }
+.st-key-report_card textarea { background: #fff !important; color: #111827; font-size: 16px; line-height: 1.5;
+  padding: 4px 2px; resize: none; caret-color: #4f46e5; }
+.st-key-report_card textarea::placeholder { color: #9ca3af; }
+.st-key-report_card [data-testid="InputInstructions"] { display: none; }
+.st-key-report_plus button { width: 38px; height: 38px; min-height: 38px; padding: 0; border-radius: 50%;
+  border: 1px solid #e5e7eb; background: #fff; color: #4b5563; }
+.st-key-report_plus button:hover { border-color: #4f46e5; color: #4f46e5; }
+.st-key-read_report button { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; border: none;
+  background: #4f46e5; color: #fff; opacity: 1; box-shadow: none; }
+.st-key-read_report button:hover { background: #4338ca; color: #fff; border: none; }
+.st-key-read_report button:disabled { background: #e5e7eb; color: #fff; opacity: 1; }
+.st-key-read_report button [data-testid="stMarkdownContainer"] { position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.st-key-report_chips { margin-top: .9rem; gap: .5rem; }
+.st-key-report_chips button { border-radius: 999px; border: 1px solid #e5e7eb; background: #fff; color: #374151;
+  padding: .3rem .9rem; min-height: 0; font-size: .9rem; box-shadow: none; }
+.st-key-report_chips button:hover { border-color: #4f46e5; color: #4f46e5; }
 </style>""".replace("ACCENT", ACCENT), unsafe_allow_html=True)
 
 AREA = load_json("area.json")
@@ -160,6 +190,84 @@ def make_the_plan():
     ss.result, ss.approved = r, None
 
 
+# ---------- the four department forms ----------
+# Drawn in the sidebar (prefix "") and again under the report box when a chip is clicked (prefix "main_").
+# Same code both times; the prefix only keeps the two copies' widget keys apart.
+def _k(prefix, name):
+    return None   # keyless, like the original sidebar widgets, so both copies always start from the current facts
+
+
+def _saved(prefix):
+    if prefix:    # saved from under the report box: redraw so the sidebar copy shows the new facts at once
+        st.rerun()
+
+
+def police_form(prefix=""):
+    with st.form(f"{prefix}police"):
+        st.subheader(":material/local_police: Police")
+        place = st.selectbox("Place", AREA["places"], key=_k(prefix, "place"),
+                             index=AREA["places"].index(fact_value("place")) if fact_value("place") in AREA["places"] else 0)
+        cur_roads = fact_value("closed_roads") if isinstance(fact_value("closed_roads"), list) else []
+        roads = st.multiselect("Blocked roads", list(ROADS), default=[r for r in cur_roads if r in ROADS],
+                               format_func=lambda r: ROADS[r], key=_k(prefix, "roads"))
+        crowd = pick("Crowd at the scene?", ["yes", "no"], fact_value("crowd"), f"{prefix}f_crowd")
+        if st.form_submit_button("Save police facts"):
+            set_fact("place", place, "police form")
+            ss.facts["closed_roads"] = Fact(name="closed_roads", value=roads, source="police form", time=now())
+            set_fact("crowd", crowd, "police form")
+            update_supported()
+            _saved(prefix)
+
+
+def eb_form(prefix=""):
+    with st.form(f"{prefix}eb"):
+        st.subheader(":material/bolt: EB (power)")
+        line = pick("Power line", ["live", "off"], fact_value("power_line"), f"{prefix}f_line")
+        hosp = pick("Is a hospital on the same line?", ["yes", "no"], fact_value("hospital_on_line"), f"{prefix}f_hosp")
+        backup = pick("Hospital backup power", ["confirmed", "failed"], fact_value("hospital_backup"), f"{prefix}f_backup")
+        if st.form_submit_button("Save EB facts"):
+            set_fact("power_line", line, "EB form")
+            set_fact("hospital_on_line", hosp, "EB form")
+            set_fact("hospital_backup", backup, "EB form")
+            _saved(prefix)
+
+
+def fire_form(prefix=""):
+    with st.form(f"{prefix}fire"):
+        st.subheader(":material/local_fire_department: Fire and Rescue")
+        kind = st.selectbox("Incident type", AREA["incident_types"], key=_k(prefix, "kind"),
+                            index=AREA["incident_types"].index(fact_value("incident_type"))
+                            if fact_value("incident_type") in AREA["incident_types"] else 0)
+        inside = pick("People inside?", ["yes", "no"], fact_value("people_inside"), f"{prefix}f_inside")
+        inj_unknown = st.checkbox("Number injured not known", value=not known("injured"), key=_k(prefix, "inj_unknown"))
+        injured = st.number_input("Number injured", min_value=0, step=1, key=_k(prefix, "injured"),
+                                  value=int(fact_value("injured")) if known("injured") else 0)
+        if st.form_submit_button("Save fire and rescue facts"):
+            set_fact("incident_type", kind, "fire and rescue form")
+            set_fact("people_inside", inside, "fire and rescue form")
+            set_fact("injured", "unknown" if inj_unknown else int(injured), "fire and rescue form")
+            update_supported()
+            _saved(prefix)
+
+
+def flood_form(prefix=""):
+    with st.form(f"{prefix}flood"):
+        st.subheader(":material/flood: Flood")
+        depth = pick("Water depth", ["dry", "ankle", "knee"], fact_value("water_depth"), f"{prefix}f_depth")
+        rising = pick("Water rising?", ["yes", "no"], fact_value("water_rising"), f"{prefix}f_rising")
+        if st.form_submit_button("Save flood facts"):
+            set_fact("water_depth", depth, "flood form")
+            set_fact("water_rising", rising, "flood form")
+            _saved(prefix)
+
+
+FORMS = {"police": police_form, "eb": eb_form, "fire_rescue": fire_form, "flood": flood_form}
+CHIPS = [("police", "Police", ":material/local_police:"), ("eb", "EB", ":material/bolt:"),
+         ("fire_rescue", "Fire & Rescue", ":material/local_fire_department:"),
+         ("flood", "Flood", ":material/flood:"), ("more", "More", ":material/add:")]
+ss.setdefault("open_form", None)     # which chip is open under the report box (screen state only)
+
+
 # ---------- sidebar: operator, sample badges, four quick forms, replay ----------
 with st.sidebar:
     st.text_input("Operator name", key="operator", placeholder="Your name (needed to approve)")
@@ -174,52 +282,8 @@ with st.sidebar:
     st.header("Quick forms")
     st.caption("These work on their own. They fill the same list of facts as the report box.")
 
-    with st.form("police"):
-        st.subheader(":material/local_police: Police")
-        place = st.selectbox("Place", AREA["places"],
-                             index=AREA["places"].index(fact_value("place")) if fact_value("place") in AREA["places"] else 0)
-        cur_roads = fact_value("closed_roads") if isinstance(fact_value("closed_roads"), list) else []
-        roads = st.multiselect("Blocked roads", list(ROADS), default=[r for r in cur_roads if r in ROADS],
-                               format_func=lambda r: ROADS[r])
-        crowd = pick("Crowd at the scene?", ["yes", "no"], fact_value("crowd"), "f_crowd")
-        if st.form_submit_button("Save police facts"):
-            set_fact("place", place, "police form")
-            ss.facts["closed_roads"] = Fact(name="closed_roads", value=roads, source="police form", time=now())
-            set_fact("crowd", crowd, "police form")
-            update_supported()
-
-    with st.form("eb"):
-        st.subheader(":material/bolt: EB (power)")
-        line = pick("Power line", ["live", "off"], fact_value("power_line"), "f_line")
-        hosp = pick("Is a hospital on the same line?", ["yes", "no"], fact_value("hospital_on_line"), "f_hosp")
-        backup = pick("Hospital backup power", ["confirmed", "failed"], fact_value("hospital_backup"), "f_backup")
-        if st.form_submit_button("Save EB facts"):
-            set_fact("power_line", line, "EB form")
-            set_fact("hospital_on_line", hosp, "EB form")
-            set_fact("hospital_backup", backup, "EB form")
-
-    with st.form("fire"):
-        st.subheader(":material/local_fire_department: Fire and Rescue")
-        kind = st.selectbox("Incident type", AREA["incident_types"],
-                            index=AREA["incident_types"].index(fact_value("incident_type"))
-                            if fact_value("incident_type") in AREA["incident_types"] else 0)
-        inside = pick("People inside?", ["yes", "no"], fact_value("people_inside"), "f_inside")
-        inj_unknown = st.checkbox("Number injured not known", value=not known("injured"))
-        injured = st.number_input("Number injured", min_value=0, step=1,
-                                  value=int(fact_value("injured")) if known("injured") else 0)
-        if st.form_submit_button("Save fire and rescue facts"):
-            set_fact("incident_type", kind, "fire and rescue form")
-            set_fact("people_inside", inside, "fire and rescue form")
-            set_fact("injured", "unknown" if inj_unknown else int(injured), "fire and rescue form")
-            update_supported()
-
-    with st.form("flood"):
-        st.subheader(":material/flood: Flood")
-        depth = pick("Water depth", ["dry", "ankle", "knee"], fact_value("water_depth"), "f_depth")
-        rising = pick("Water rising?", ["yes", "no"], fact_value("water_rising"), "f_rising")
-        if st.form_submit_button("Save flood facts"):
-            set_fact("water_depth", depth, "flood form")
-            set_fact("water_rising", rising, "flood form")
+    for draw in FORMS.values():
+        draw()
 
     st.divider()
     if st.button("▶ REPLAY a saved run (recorded, not live)", width="stretch"):
@@ -248,10 +312,33 @@ if fake:
             + ", ".join(PLAIN.get(n, n) for n in fake) + ". Sample answers are not real results.", icon="ℹ️")
 show_notices(ss.ui_notices)
 
+if ss.open_form:
+    st.markdown(f"<style>.st-key-chip_{ss.open_form} button {{ border-color: #4f46e5 !important; color: #4f46e5 !important;"
+                f" background: rgba(79,70,229,.06) !important; }}</style>", unsafe_allow_html=True)
 # Report box
-st.subheader("1. What happened?")
-report = st.text_area("Type or paste the report", placeholder="Fire in two houses near River Road, 7 people burnt")
-if st.button("Read the report", disabled=not report.strip()):
+with st.container(key="report_section"):
+    st.markdown('<div class="rb-hero"><h2>What\'s the emergency?</h2>'
+                '<p>City Control Room - coordinated response</p></div>', unsafe_allow_html=True)
+    with st.container(key="report_card"):
+        report = st.text_area("Type or paste the report", label_visibility="collapsed",
+                              placeholder="Describe the incident... e.g. Fire in two houses near River Road, 7 people burnt")
+        with st.container(horizontal=True, vertical_alignment="center", key="report_bar"):
+            with st.popover("", icon=":material/add:", key="report_plus", help="More ways to add facts"):
+                st.caption("Attachments are not supported yet. Use the department chips below, "
+                           "or the quick forms in the sidebar, to add facts.")
+            st.space("stretch")
+            read_clicked = st.button("Read the report", icon=":material/arrow_upward:", key="read_report",
+                                     help="Read the report", disabled=not report.strip())
+    with st.container(horizontal=True, horizontal_alignment="center", key="report_chips"):
+        for chip, label, icon in CHIPS:
+            if st.button(label, icon=icon, key=f"chip_{chip}"):
+                ss.open_form = None if ss.open_form == chip else chip
+                st.rerun()
+    if ss.open_form:
+        for name, draw in FORMS.items():
+            if ss.open_form in (name, "more"):
+                draw("main_")
+if read_clicked:
     call = Caller()
     new = call("read_report", report, facts_list())
     for f in new:
