@@ -1,0 +1,165 @@
+"""score and run_baseline. The same scoring code is used for our plan and for the baseline."""
+from collections import defaultdict
+
+from shared.shapes import Fact, Plan, PlanStep, Scores, TravelTime
+from .common import DATA, load_json
+from .city import travel_times
+
+# Which zones hold people who need rescuing, and the conditions that make a place unsafe.
+HOUSES = ["house_a", "house_b"]
+
+
+def _fact(facts, name, default="unknown"):
+    return next((f.value for f in facts if f.name == name), default)
+
+
+def _first_end(plan, condition):
+    """Minute a condition first becomes true in this plan, or None if it never does."""
+    ends = [s.end for s in plan.steps if condition in s.gives]
+    return min(ends) if ends else None
+
+
+def hazards(plan: Plan, facts: list[Fact]):
+    """Each hazard: (what, which steps it applies to, minute it is cleared or None, who is exempt)."""
+    out = []
+    if _fact(facts, "power_line") != "off":                       # live, or unknown = treat as live
+        cleared = _first_end(plan, "power_confirmed:houses")
+        for h in HOUSES:
+            out.append((f"live power at {h}", lambda s, h=h: s.zone == h and s.department != "eb", cleared))
+    if "fire" in str(_fact(facts, "incident_type", "")):
+        for h in HOUSES:
+            cleared = _first_end(plan, f"fire_out:{h}")
+            out.append((f"fire in {h}",
+                        lambda s, h=h: s.zone == h and f"fire_out:{h}" not in s.gives, cleared))
+    if _fact(facts, "water_depth") in ("ankle", "knee", "unknown"):
+        cleared = _first_end(plan, "passable:ambulance_route")
+        out.append(("flooded ambulance route",
+                    lambda s: any(g.startswith("moved:") for g in s.gives), cleared))
+    return out
+
+
+def unsafe_steps(plan: Plan, facts: list[Fact]):
+    """[(option_id, hazard)] for every step that enters a place before it is safe."""
+    bad = []
+    for s in plan.steps:
+        for what, applies, cleared in hazards(plan, facts):
+            if applies(s) and (cleared is None or s.start < cleared):
+                bad.append((s.option_id, what))
+                break
+    return bad
+
+
+def score(plan: Plan, facts: list[Fact]) -> Scores:
+    """unsafe_entries: steps that send people into a live, burning or flooded place too early.
+    last_person_out: minute the last house has its people out (None if some house never does).
+    worst_wait: longest minutes any house's casualties wait until an ambulance moves them
+    (None if some house's casualties are never moved)."""
+    out_at = {h: _first_end(plan, f"people_out:{h}") for h in HOUSES}
+    moved_at = {h: _first_end(plan, f"moved:{h}") for h in HOUSES}
+    return Scores(
+        unsafe_entries=len(unsafe_steps(plan, facts)),
+        last_person_out=None if None in out_at.values() else max(out_at.values()),
+        worst_wait=None if None in moved_at.values() else max(moved_at.values()),
+    )
+
+
+def run_baseline(facts: list[Fact], times: list[TravelTime]) -> Plan:
+    """The same incident with no coordination. Each department takes the first option of each of
+    its groups in data/options.json, uses the same units and travel times, and waits only for its
+    own department's work, never for another department. If a cut darkens a junction before police
+    hold it, trips that are on the road then take the dark-junction travel time."""
+    options = load_json(DATA / "options.json")
+    first = {}
+    for o in options:
+        first.setdefault(o["group"], o)
+    tt = {(t.unit, t.zone): t.minutes for t in times}
+    closed = next((f.value for f in facts if f.name == "closed_roads"), []) or []
+    if not isinstance(closed, list):
+        closed = []
+
+    steps, gives_at, unit_free, problems = [], {}, defaultdict(int), []
+    todo = list(first.values())
+    dark = {}                                       # junction -> (start, end or None)
+    while todo:
+        progressed = False
+        for o in list(todo):
+            own_needs = [n for n in o["needs"]
+                         if any(n in x["gives"] and x["department"] == o["department"] for x in first.values())]
+            if any(n not in gives_at for n in own_needs):
+                continue
+            unit = o["units"][0]
+            travel = tt.get((unit, o["zone"]))
+            if travel is None:
+                problems.append(f"{o['option_id']}: {unit} cannot reach {o['zone']}")
+                todo.remove(o)
+                progressed = True
+                continue
+            leave = unit_free[unit]
+            arrive = leave + travel if leave == 0 else leave       # second job: unit is already nearby
+            start = max([round(arrive)] + [gives_at[n] for n in own_needs])
+            end = start + o["minutes"]
+            steps.append(PlanStep(option_id=o["option_id"], department=o["department"], unit=unit,
+                                  zone=o["zone"], action=o["action"], start=start, end=end,
+                                  needs=o["needs"], gives=o["gives"], cuts=o["cuts"],
+                                  route=next((t.route for t in times if t.unit == unit and t.zone == o["zone"]), []),
+                                  reason="Baseline: this department acts alone."))
+            for gv in o["gives"]:
+                gives_at[gv] = min(gives_at.get(gv, 10**9), end)
+            unit_free[unit] = end
+            todo.remove(o)
+            progressed = True
+        if not progressed:
+            problems += [f"{o['option_id']}: never starts, its own department never gives {o['needs']}" for o in todo]
+            break
+
+    # Dark junction effect: redo arrival times of trips that overlap a dark, unmanned junction.
+    from .city import dark_windows
+    plan = Plan(status="ok", steps=steps)
+    windows = dark_windows(plan)
+    if windows:
+        dark_tt = {(t.unit, t.zone): t.minutes for t in travel_times(closed, list(windows))}
+        for s in steps:
+            normal = tt.get((s.unit, s.zone))
+            if normal is None or s.start != round(normal):
+                continue                                  # not a first trip from base, or it waited anyway
+            slow = dark_tt.get((s.unit, s.zone))
+            if not normal or not slow or slow <= normal:
+                continue                                  # its route does not pass a dark junction
+            for j, (a, b) in windows.items():
+                # Only the part of the trip that happens while the junction is dark is slowed.
+                overlap = max(0.0, min(normal, b if b is not None else normal) - a)
+                shift = round((slow - normal) * overlap / normal)
+                if shift > 0:
+                    problems.append(f"{s.option_id}: {s.unit} slowed {shift} min by dark {j}")
+                    _shift(steps, s, shift)
+                    break
+
+    from .cascades import find_cascades
+    from shared.shapes import Proposal
+    for o in first.values():
+        if o["cuts"]:
+            p = Proposal(option_id=o["option_id"], department=o["department"], action=o["action"],
+                         unit=o["units"][0], zone=o["zone"], minutes=o["minutes"], cuts=o["cuts"])
+            for w in find_cascades([p]):
+                problems.append(f"{w.option_id}: {w.text}")
+
+    houses = {h: _first_end(Plan(status="ok", steps=steps), f"people_out:{h}") for h in HOUSES}
+    known = {h: m for h, m in houses.items() if m is not None}
+    worst = max(known, key=known.get) if known else None
+    problems.insert(0, "Baseline: no department waits for another; same units, roads and travel times.")
+    return Plan(status="ok", steps=sorted(steps, key=lambda s: s.start), problems=problems,
+                last_person_out=None if None in houses.values() else max(houses.values()),
+                worst_zone=worst, worst_wait=known.get(worst) if worst else None)
+
+
+def _shift(steps, step, minutes):
+    """Delay a step, and the later work of the same department that waits on it or uses that unit."""
+    step.start += minutes
+    step.end += minutes
+    for s in steps:
+        if s is step or s.department != step.department:
+            continue
+        if (s.unit == step.unit and s.start >= step.start - minutes) or set(s.needs) & set(step.gives):
+            if s.start < step.end:
+                d = step.end - s.start
+                _shift(steps, s, d)

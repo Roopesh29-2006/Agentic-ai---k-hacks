@@ -1,0 +1,39 @@
+{
+  "_about": "Where things sit on the map. Streets are real (OpenStreetMap, Kotturpuram / Gandhi Nagar / Adyar, Chennai). The houses, hospital, power points and unit bases are MADE UP and only placed on real streets. build_map.py turns each point into a SUMO edge.",
+  "bbox": {"south": 12.995, "west": 80.235, "north": 13.025, "east": 80.265},
+  "zones": {
+    "house_a":     {"street": "River View Road",           "lat": 13.0225, "lon": 80.2462},
+    "house_b":     {"street": "River View Road",           "lat": 13.0236, "lon": 80.2438},
+    "junction_1":  {"street": "Gandhi Mandapam Road",      "lat": 13.0176, "lon": 80.2411, "node": "cluster_2212827553_246824741"},
+    "access_road": {"street": "Kotturpuram 1st Main Road", "lat": 13.0225, "lon": 80.2428},
+    "section_1":   {"street": "Kotturpuram 4th Main Road", "lat": 13.0198, "lon": 80.2442},
+    "feeder_1":    {"street": "Gandhi Mandapam Road",      "lat": 13.0120, "lon": 80.2415},
+    "hospital_1":  {"street": "Sardar Patel Road",         "lat": 13.0068, "lon": 80.2535}
+  },
+  "bases": {
+    "police_1":    {"street": "Ponniamman Koil Road",       "lat": 13.0170, "lon": 80.2432, "name": "Kotturpuram traffic post"},
+    "police_2":    {"street": "Sardar Patel Road",          "lat": 13.0066, "lon": 80.2575, "name": "Adyar traffic post"},
+    "eb_control":  {"remote": true,                                                          "name": "EB control room, works remotely"},
+    "eb_crew":     {"street": "Gandhi Nagar 1st Main Road", "lat": 13.0069, "lon": 80.2520, "name": "EB office, Gandhi Nagar"},
+    "eb_tester":   {"street": "Besant Nagar 1st Main Road", "lat": 12.9985, "lon": 80.2650, "name": "EB office, Besant Nagar"},
+    "engine_1":    {"street": "Dr. Muthulakshmi Road",      "lat": 12.9930, "lon": 80.2559, "name": "Fire station, Indira Nagar"},
+    "rescue_1":    {"street": "Dr. Muthulakshmi Road",      "lat": 12.9930, "lon": 80.2559, "name": "Fire station, Indira Nagar"},
+    "ambulance_1": {"street": "Sardar Patel Road",          "lat": 13.0068, "lon": 80.2535, "name": "River Hospital bay"},
+    "ambulance_2": {"street": "Besant Nagar 1st Main Road", "lat": 13.0000, "lon": 80.2650, "name": "Besant Nagar ambulance point"},
+    "pump_1":      {"street": "Durgabai Deshmukh Road",     "lat": 13.0190, "lon": 80.2615, "name": "Corporation pump depot, RA Puram"}
+  },
+  "roads": {
+    "road_1":  "West Canal Bank Road",
+    "road_2":  "Canal Bank Road",
+    "road_3":  "East Kottur Canal Bank Road",
+    "road_4":  "Lake View Road",
+    "road_5":  "South Lock Street",
+    "road_6":  "Pondicherry Road",
+    "road_7":  "Perumal Koil Street",
+    "road_8":  "Mandapam Road",
+    "road_9":  "Gandhi Mandapam Road",
+    "road_10": "Sardar Patel Road",
+    "road_11": "Kotturpuram 1st Main Road",
+    "road_12": "Thiru Vi Ka Bridge"
+  }
+}

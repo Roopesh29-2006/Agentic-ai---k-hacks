@@ -1,0 +1,69 @@
+{
+ "police_1": {
+  "name": "Kotturpuram traffic post",
+  "street": "Ponniamman Koil Road",
+  "lat": 13.017,
+  "lon": 80.2432,
+  "edge": "-24775612#4"
+ },
+ "police_2": {
+  "name": "Adyar traffic post",
+  "street": "Sardar Patel Road",
+  "lat": 13.0066,
+  "lon": 80.2575,
+  "edge": "23110061#2"
+ },
+ "eb_control": {
+  "name": "EB control room, works remotely",
+  "remote": true
+ },
+ "eb_crew": {
+  "name": "EB office, Gandhi Nagar",
+  "street": "Gandhi Nagar 1st Main Road",
+  "lat": 13.0069,
+  "lon": 80.252,
+  "edge": "27954836#1"
+ },
+ "eb_tester": {
+  "name": "EB office, Besant Nagar",
+  "street": "Besant Nagar 1st Main Road",
+  "lat": 12.9985,
+  "lon": 80.265,
+  "edge": "1134165622#1"
+ },
+ "engine_1": {
+  "name": "Fire station, Indira Nagar",
+  "street": "Dr. Muthulakshmi Road",
+  "lat": 12.993,
+  "lon": 80.2559,
+  "edge": "1311723473#0"
+ },
+ "rescue_1": {
+  "name": "Fire station, Indira Nagar",
+  "street": "Dr. Muthulakshmi Road",
+  "lat": 12.993,
+  "lon": 80.2559,
+  "edge": "1311723473#0"
+ },
+ "ambulance_1": {
+  "name": "River Hospital bay",
+  "street": "Sardar Patel Road",
+  "lat": 13.0068,
+  "lon": 80.2535,
+  "edge": "102469929#6"
+ },
+ "ambulance_2": {
+  "name": "Besant Nagar ambulance point",
+  "street": "Besant Nagar 1st Main Road",
+  "lat": 13.0,
+  "lon": 80.265,
+  "edge": "1134165622#0"
+ },
+ "pump_1": {
+  "name": "Corporation pump depot, RA Puram",
+  "street": "Durgabai Deshmukh Road",
+  "lat": 13.019,
+  "lon": 80.2615,
+  "edge": "28275164#3"
+ }
+}

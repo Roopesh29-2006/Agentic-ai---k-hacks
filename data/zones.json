@@ -1,30 +1,59 @@
 [
  {
   "id": "house_a",
-  "name": "House A"
+  "name": "House A",
+  "street": "River View Road",
+  "lat": 13.0225,
+  "lon": 80.2462,
+  "edge": "24775614#1"
  },
  {
   "id": "house_b",
-  "name": "House B"
+  "name": "House B",
+  "street": "River View Road",
+  "lat": 13.0236,
+  "lon": 80.2438,
+  "edge": "24775614#0"
  },
  {
   "id": "junction_1",
-  "name": "River Road junction"
+  "name": "River Road junction",
+  "street": "Gandhi Mandapam Road",
+  "lat": 13.0176,
+  "lon": 80.2411,
+  "edge": "22922908#5",
+  "node": "cluster_2212827553_246824741"
  },
  {
   "id": "access_road",
-  "name": "Access road"
+  "name": "Access road",
+  "street": "Kotturpuram 1st Main Road",
+  "lat": 13.0225,
+  "lon": 80.2428,
+  "edge": "-24775499#1"
  },
  {
   "id": "section_1",
-  "name": "Power section 1"
+  "name": "Power section 1",
+  "street": "Kotturpuram 4th Main Road",
+  "lat": 13.0198,
+  "lon": 80.2442,
+  "edge": "-211900033#4"
  },
  {
   "id": "feeder_1",
-  "name": "Power feeder 1"
+  "name": "Power feeder 1",
+  "street": "Gandhi Mandapam Road",
+  "lat": 13.012,
+  "lon": 80.2415,
+  "edge": "22922908#7"
  },
  {
   "id": "hospital_1",
-  "name": "River Hospital (made up)"
+  "name": "River Hospital (made up)",
+  "street": "Sardar Patel Road",
+  "lat": 13.0068,
+  "lon": 80.2535,
+  "edge": "102469929#6"
  }
 ]
