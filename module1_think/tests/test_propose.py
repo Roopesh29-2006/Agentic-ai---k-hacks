@@ -102,8 +102,8 @@ class Units(unittest.TestCase):
 
 
 class AIAnswerChecked(unittest.TestCase):
-    def view(self, dept="eb"):
-        return agents.agent_view(dept, F, T, [], [], [])
+    def view(self, dept="eb", warnings=()):
+        return agents.agent_view(dept, F, T, list(warnings), [], [])
 
     @staticmethod
     def slots(*picks):
@@ -111,32 +111,71 @@ class AIAnswerChecked(unittest.TestCase):
 
     def test_invented_option_refused(self):
         with self.assertRaises(ValueError):
-            agents.make_check(self.view())(self.slots({"option_id": "EB_MAGIC", "unit": "eb_crew", "reason": "x"}))
-
-    def test_generic_reason_refused(self):
-        bad = self.slots({"option_id": "EB_SECTION", "unit": "eb_crew", "reason": "This is the best option."},
-                         {"option_id": "EB_TEST", "unit": "eb_tester", "reason": "Safety first."})
-        with self.assertRaises(ValueError):
-            agents.make_check(self.view())(bad)
-
-    def test_good_answer_passes(self):
-        ok = self.slots({"option_id": "EB_SECTION", "unit": "eb_crew",
-                         "reason": "Hospital on the line has no confirmed backup, so cut only section_1."},
-                        {"option_id": "EB_TEST", "unit": "eb_tester",
-                         "reason": "The line is live at River Road; a second person must test it."})
-        agents.make_check(self.view())(ok)
+            agents.make_check(self.view())(self.slots(
+                {"option_id": "EB_MAGIC", "unit": "eb_crew", "main_reason": "fastest", "reason": "x"}))
 
     def test_schema_has_one_required_slot_per_group(self):
-        sch = agents.schema(agents.agent_view("police", F, T, [], [], []))["properties"]["picks"]
+        sch = agents.schema(self.view("police"))["properties"]["picks"]
         self.assertEqual(sch["required"], ["POL_CLEAR", "POL_HOLD"])
         self.assertEqual(sch["properties"]["POL_HOLD"]["properties"]["option_id"]["enum"], ["POL_HOLD"])
 
     def test_two_picks_in_one_group_refused(self):
-        bad = self.slots({"option_id": "EB_SECTION", "unit": "eb_crew", "reason": "River Road"},
-                         {"option_id": "EB_WHOLE", "unit": "eb_control", "reason": "River Road"},
-                         {"option_id": "EB_TEST", "unit": "eb_tester", "reason": "River Road"})
+        bad = self.slots(*[{"option_id": o, "unit": u, "main_reason": "fastest", "reason": "r"} for o, u in
+                           [("EB_SECTION", "eb_crew"), ("EB_WHOLE", "eb_control"), ("EB_TEST", "eb_tester")]])
         with self.assertRaises(ValueError):
             agents.make_check(self.view())(bad)
+
+
+class MainReason(unittest.TestCase):
+    def test_ready_at_minute_is_travel_plus_work(self):
+        v = agents.agent_view("eb", F, T, [], [], [])
+        o = {x["option_id"]: x for x in v["options"]}
+        self.assertEqual((o["EB_WHOLE"]["ready_at_minute"], o["EB_SECTION"]["ready_at_minute"]), (1, 14))
+
+    def test_fastest_checked(self):
+        v = agents.agent_view("eb", F, T, [], [], [])
+        self.assertTrue(agents.reason_is_true("fastest", v, "EB_WHOLE", "eb_control"))
+        self.assertFalse(agents.reason_is_true("fastest", v, "EB_SECTION", "eb_crew"))
+
+    def test_avoids_warning_false_when_both_options_warned(self):
+        # scenario 4: EB_SECTION also darkens the junction (section_1 -> signals_1 -> junction_1)
+        v = agents.agent_view("eb", with_fact("hospital_backup", "confirmed"), T, W1, [], [])
+        self.assertFalse(agents.reason_is_true("avoids_warning", v, "EB_SECTION", "eb_crew"))
+
+    def test_avoids_warning_true(self):
+        hosp_only = [w for w in W1 if w.hurts == "hospital_1"]
+        v = agents.agent_view("eb", F, T, hosp_only, [], [])
+        self.assertTrue(agents.reason_is_true("avoids_warning", v, "EB_SECTION", "eb_crew"))
+
+    def test_false_main_reason_keeps_choice_but_code_writes_reason(self):
+        ans = {"picks": {"EB_CUT": {"option_id": "EB_SECTION", "unit": "eb_crew", "main_reason": "fastest",
+                                    "reason": "Made-up reason."},
+                         "EB_TEST": {"option_id": "EB_TEST", "unit": "eb_tester", "main_reason": "only_option_left",
+                                     "reason": "Only tester option."}}}
+        def ask(system, *a, **k):
+            return (ans, "test-model") if "eb agent" in system else (None, "no key: test")
+        with mock.patch.object(ai, "ask_json", ask):
+            p = by_id(propose(F, T, [], [], []))
+        self.assertIn("EB_SECTION", p)                                    # choice kept
+        self.assertTrue(p["EB_SECTION"].reason.startswith("Reason written by code"))
+        self.assertNotIn("Made-up", p["EB_SECTION"].reason)
+        self.assertIn("checked: true", p["EB_TEST"].reason)
+
+    def test_eb_does_not_see_hospital_facts(self):
+        names = {f["name"] for f in agents.agent_view("eb", F, T, [], [], [])["facts"]}
+        self.assertFalse(names & {"hospital_on_line", "hospital_backup"})
+        self.assertIn("hospital_on_line", {f["name"] for f in agents.agent_view("police", F, T, [], [], [])["facts"]})
+
+    def test_fallback_lowest_ready_at(self):
+        with no_key():
+            p = by_id(propose(F, T, [], [], []))
+        self.assertIn("FLD_DETOUR", p)                 # 5 + 4 = 9 beats pump 5 + 20 = 25
+        self.assertEqual(p["POL_HOLD"].unit, "police_2")   # 3 + 1 beats police_1 4 + 1
+
+    def test_fallback_reason_logged(self):
+        with no_key():
+            propose(F, T, [], [], [])
+        self.assertTrue(all(v.startswith("fallback (no key") for v in agents.LAST_RUN.values()))
 
 
 class RuleG_Parallel(unittest.TestCase):
