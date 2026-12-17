@@ -12,13 +12,15 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Slow
 from pathlib import Path
 
 PROVIDER = "gemini"
 MODEL = "gemini-3.5-flash-lite"
 BACKUP_MODEL = "gemini-3.1-flash-lite"
 KEY_NAME = "GEMINI_API_KEY"
-TIMEOUT_SECONDS = 6
+TIMEOUT_SECONDS = 6               # our limit, enforced here with a timer
+SERVER_DEADLINE_SECONDS = 10      # Google refuses deadlines under 10 s, so the HTTP layer gets 10
 TRIES = 2
 LIMIT_PAUSE_SECONDS = 60          # after a 429, skip the AI for this long so parallel agents don't hammer it
 
@@ -27,6 +29,7 @@ _cache: dict[str, dict] = {}
 _lock = threading.Lock()
 _limit_until = 0.0
 _client = None
+_pool = ThreadPoolExecutor(max_workers=8)
 
 
 def _key():
@@ -50,7 +53,9 @@ def _get_client():
         from google import genai
         from google.genai import types
         _client = genai.Client(api_key=_key(),
-                               http_options=types.HttpOptions(timeout=TIMEOUT_SECONDS * 1000))
+                               http_options=types.HttpOptions(timeout=SERVER_DEADLINE_SECONDS * 1000,
+                                                              # no hidden SDK retries: our two tries are the only ones
+                                                              retry_options=types.HttpRetryOptions(attempts=1)))
     return _client
 
 
@@ -82,9 +87,13 @@ def ask_json(system: str, user: str, schema: dict, check=None):
         if key in _cache:
             return _cache[key], f"{MODEL} (same inputs, earlier answer reused)"
     problems = []
+    try:
+        _get_client()                                   # set up outside the 6 s timer: start-up is not slowness
+    except Exception as e:
+        return None, f"AI client could not start ({type(e).__name__})"
     for model in [MODEL, BACKUP_MODEL][:TRIES]:
         try:
-            answer = _call(model, system, user, schema)
+            answer = _pool.submit(_call, model, system, user, schema).result(timeout=TIMEOUT_SECONDS)
             if check:
                 check(answer)
             with _lock:
@@ -95,7 +104,10 @@ def ask_json(system: str, user: str, schema: dict, check=None):
                 _limit_until = time.time() + LIMIT_PAUSE_SECONDS
                 return None, f"AI limit reached ({model}); fallback used at once"
             text = type(e).__name__ + (f" {e.code}" if hasattr(e, "code") else "")
-            if "timeout" in str(e).lower() or "Timeout" in type(e).__name__:
+            msg = str(getattr(e, "message", "") or "")
+            if msg and _key() not in msg:                # never let the key into a note
+                text += f": {msg[:120]}"
+            if isinstance(e, Slow) or "timeout" in str(e).lower() or "Timeout" in type(e).__name__:
                 text = "too slow (over 6 s)"
             problems.append(f"{model}: {text}")
     return None, "AI failed twice (" + "; ".join(problems) + ")"
