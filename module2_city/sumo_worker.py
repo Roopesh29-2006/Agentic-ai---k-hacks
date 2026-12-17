@@ -48,6 +48,11 @@ def _incoming_lanes(node):
 def run(job):
     closed = set(job.get("closed_edges", []))
     notes = []
+    # A unit parked on a closed road can still drive off it, so its own start piece stays open.
+    starts = {t["from"] for t in job["trips"]} & closed
+    for e in sorted(starts):
+        notes.append(f"a unit starts on closed road piece {e}; it is allowed to drive off it")
+    closed -= starts
     bg = _background(closed)
     traci.start([sumo.SUMO_HOME + "/bin/sumo", "-n", str(NET_FILE), "-r", str(bg),
                  "--seed", "42", "--no-step-log", "true", "--no-warnings", "true",
@@ -80,7 +85,11 @@ def run(job):
             if trip["from"] == trip["to"]:
                 res.update(depart=trip["depart"], arrive=trip["depart"], minutes=0.0, edges=[trip["from"]])
                 continue
-            route = traci.simulation.findRoute(trip["from"], trip["to"], vType="unit")
+            try:
+                route = traci.simulation.findRoute(trip["from"], trip["to"], vType="unit")
+            except traci.TraCIException as e:
+                notes.append(f"{trip['id']}: SUMO could not route it ({e})")
+                continue
             if not route.edges:
                 notes.append(f"{trip['id']}: no road from its start to its goal with these closures")
                 continue
