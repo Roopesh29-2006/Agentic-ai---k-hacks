@@ -21,6 +21,7 @@ OPTIONS = {o["option_id"]: o for o in json.loads((DATA / "options.json").read_te
 UNITS = {u["id"] for u in json.loads((DATA / "units.json").read_text(encoding="utf-8"))}
 LINKS = json.loads((DATA / "links.json").read_text(encoding="utf-8"))
 HZ = AREA["hazards"]
+MOVE_MINUTES = 2       # moving between two zones at the scene (same as the planner)
 LATE_OK = 1.0          # SUMO may be up to 1 minute later than planned before feasibility blocks
 NEVER = 10 ** 6
 PROTECTED = ("fire_out:", "people_out:", "moved:")     # rejecting these would leave people behind
@@ -44,10 +45,37 @@ def true_from(steps: list[PlanStep], cond: str) -> int:
     return min((s.end for s in steps if cond in s.gives), default=NEVER)
 
 
+def held(steps, cond):
+    """For "manned:<zone>": the minutes the place is really held. The unit holds it from the end of its job until it
+    starts a job somewhere else. Returns a list of (from, until) intervals."""
+    out = []
+    for g in (s for s in steps if cond in s.gives):
+        later = [x.start for x in steps if x.unit == g.unit and x is not g and x.start >= g.start and x.zone != g.zone]
+        out.append((g.end, min(later, default=NEVER)))
+    return out
+
+
+def true_at(steps, cond, minute) -> bool:
+    if cond.startswith("manned:"):
+        return any(a <= minute < b for a, b in held(steps, cond))
+    return true_from(steps, cond) <= minute
+
+
 def confirmed_from(steps):
-    """power_confirmed counts only if a second person confirms: not a unit that did the cut."""
+    """power_confirmed counts only if a second person confirms (not a unit that did the cut), and only if the test
+    starts after the cut has ended."""
     cutters = {s.unit for s in steps if HZ["live"]["off_by"] in s.gives}
-    return min((s.end for s in steps if HZ["live"]["until"] in s.gives and s.unit not in cutters), default=NEVER)
+    off = true_from(steps, HZ["live"]["off_by"])
+    return min((s.end for s in steps if HZ["live"]["until"] in s.gives and s.unit not in cutters and s.start >= off),
+               default=NEVER)
+
+
+def move_gap(a, b, arr):
+    """Minutes a unit needs between job a and job b: the hospital trip for ambulances, else 2 between zones."""
+    if any(g.startswith("moved:") for g in a.gives):
+        back = arr.get((b.option_id, b.unit))
+        return back.planned if back else MOVE_MINUTES
+    return 0 if a.zone == b.zone else MOVE_MINUTES
 
 
 def downstream(cuts):
@@ -91,7 +119,6 @@ def safety(plan: Plan, facts, changes):
 
     def add(oid, kind, text):
         found.setdefault((oid, kind), (oid, text))     # first minute only, per step and hazard
-    live_on = fact(facts, HZ["live"]["when_fact"]) != "off"
     fire_on = "fire" in str(fact(facts, "incident_type"))
     flood_on = fact(facts, HZ["flooded"]["when_fact"]) in HZ["flooded"]["deep"]
     confirmed = confirmed_from(steps)
@@ -103,7 +130,7 @@ def safety(plan: Plan, facts, changes):
             if not (s.start <= minute < s.end):
                 continue
             z = s.zone
-            if live_on and z in HZ["live"]["zones"] and minute < confirmed and s.unit not in HZ["live"]["allowed_units"]:
+            if z in HZ["live"]["zones"] and minute < confirmed and s.unit not in HZ["live"]["allowed_units"]:
                 add(s.option_id, "live", f"Minute {minute}: {s.unit} ({s.option_id}) is in {z} while the power "
                                               f"is not confirmed dead by a second person.")
             if fire_on and z in HZ["burning"] and minute < true_from(steps, HZ["burning"][z]) \
@@ -124,23 +151,47 @@ def safety(plan: Plan, facts, changes):
             add(s.option_id, "route", f"Ambulance {s.unit} ({s.option_id}) leaves at minute {s.start}, but the "
                                       f"ambulance route is passable {when}.")
         reached = downstream(s.cuts)
-        if HZ["hospital"] in reached and fact(facts, "hospital_on_line") != "no" \
-                and fact(facts, "hospital_backup") != "confirmed":
+        if HZ["hospital"] in reached and fact(facts, "hospital_backup") != "confirmed":   # links beat the fact
             add(s.option_id, "hospital", f"{s.option_id} cuts power to {HZ['hospital']} at minute {s.start} and its "
                                          f"backup is not confirmed.")
 
     cutters = {s.unit for s in steps if HZ["live"]["off_by"] in s.gives}
+    off = true_from(steps, HZ["live"]["off_by"])
     for s in steps:
         if HZ["live"]["until"] in s.gives and s.unit in cutters:
             add(s.option_id, "second", f"{s.unit} cut the power and also 'confirms' it ({s.option_id}): that is "
                                        f"not a second source.")
+        elif HZ["live"]["until"] in s.gives and s.start < off:
+            add(s.option_id, "second", f"{s.option_id} tests the line at minute {s.start}, before the cut ends "
+                                       + ("(it never ends)." if off == NEVER else f"at minute {off}."))
+
+    # 5: a junction darkened by a cut must stay held once police are there
+    plan_end = max((s.end for s in steps), default=0)
+    for s in steps:
+        for node in sorted(n for n in downstream(s.cuts) if n.startswith("junction")):
+            spans = held(steps, f"manned:{node}")
+            if not spans:
+                continue                                 # never held: side_effects warns
+            first_held = min(a for a, _ in spans)
+            for minute in range(max(s.start, first_held), plan_end):
+                if not true_at(steps, f"manned:{node}", minute):
+                    add(s.option_id, "left", f"{node} is dark after {s.option_id} and its police leave at minute "
+                                             f"{minute}: the junction is held and then left.")
+                    break
+
+    # 10: people brought out must also be taken to hospital
+    if fact(facts, "injured") != 0:
+        for house, out in HZ["people"].items():
+            if true_from(steps, out) != NEVER and true_from(steps, f"moved:{house}") == NEVER:
+                add(None, f"moved_{house}", f"People brought out of {house} are never taken to hospital.")
 
     if fire_on and fact(facts, "people_inside") != "no":
         for house, out in HZ["people"].items():
             if true_from(steps, out) == NEVER:
                 add(None, house, f"Nobody brings the people out of {house}: they are left inside.")
 
-    root_first = ["second", "hospital", *HZ["people"], "route", "live", "burning", "flood"]
+    root_first = ["second", "hospital", "left", *HZ["people"], *[f"moved_{h}" for h in HZ["people"]], "route",
+                  "live", "burning", "flood"]
     problems = [found[k] for k in sorted(found, key=lambda k: root_first.index(k[1]))]
     if problems:
         return _verdict("safety", problems, changes)
@@ -167,11 +218,18 @@ def feasibility(plan: Plan, arrivals: list[Arrival], changes):
             problems.append((s.option_id, f"{s.unit} was removed or reserved but is used for {s.option_id}."))
         elif s.unit not in o["units"]:
             problems.append((s.option_id, f"{s.unit} cannot do {s.option_id}."))
+        if s.end - s.start < o["minutes"]:
+            problems.append((s.option_id, f"{s.option_id} is planned for {s.end - s.start} minutes but the work takes "
+                                          f"{o['minutes']}."))
         for need in s.needs:
+            if true_at(steps, need, s.start):
+                continue
             t = true_from(steps, need)
-            if t > s.start:
-                problems.append((s.option_id, f"{s.option_id} starts at minute {s.start} but '{need}' is "
-                                              + ("never true." if t == NEVER else f"true only at minute {t}.")))
+            problems.append((s.option_id, f"{s.option_id} starts at minute {s.start} but '{need}' is "
+                                          + ("never true." if t == NEVER else
+                                             f"not true then (true from minute {t}" +
+                                             (", but the unit holding it has left)." if need.startswith("manned:")
+                                              else ").")) ))
     by_unit = defaultdict(list)
     for s in steps:
         by_unit[s.unit].append(s)
@@ -183,13 +241,12 @@ def feasibility(plan: Plan, arrivals: list[Arrival], changes):
                 problems.append((b.option_id, f"{unit} is in two places at once: {a.option_id} in {a.zone} "
                                               f"(minutes {a.start}-{a.end}) and {b.option_id} in {b.zone} "
                                               f"(from minute {b.start})."))
-            elif any(g.startswith("moved:") for g in a.gives) and b.zone != "hospital":
-                back = arr.get((b.option_id, unit))
-                need = a.end + (back.planned if back else 0)
-                if b.start < need:
-                    problems.append((b.option_id, f"{unit} takes casualties to hospital until minute {a.end} and cannot "
-                                                  f"be back at {b.zone} before minute {need:g}, but {b.option_id} "
-                                                  f"starts at minute {b.start}."))
+            elif b.start < a.end + move_gap(a, b, arr):
+                need = a.end + move_gap(a, b, arr)
+                trip = "takes casualties to hospital" if any(g.startswith("moved:") for g in a.gives) else \
+                    f"works in {a.zone}"
+                problems.append((b.option_id, f"{unit} {trip} until minute {a.end} and cannot be at {b.zone} "
+                                              f"before minute {need:g}, but {b.option_id} starts at minute {b.start}."))
     for unit, ss in by_unit.items():
         first = ss[0]
         a = arr.get((first.option_id, unit))
@@ -261,10 +318,10 @@ def side_effects(plan: Plan, warnings: list[CascadeWarning]):
     for s in plan.steps:
         for node in sorted(downstream(s.cuts)):
             if node.startswith("junction"):
-                manned = true_from(plan.steps, f"manned:{node}")
-                if manned > s.start:
-                    notes.append(f"{s.option_id} darkens {node} from minute {s.start} and no police hold it "
-                                 + ("at all." if manned == NEVER else f"until minute {manned}."))
+                if not true_at(plan.steps, f"manned:{node}", s.start):
+                    spans = held(plan.steps, f"manned:{node}")
+                    notes.append(f"{s.option_id} darkens {node} from minute {s.start} and no police hold it then"
+                                 + ("." if spans else " or later."))
     for s in plan.steps:                                 # a need the option normally has was dropped
         missing = [n for n in OPTIONS.get(s.option_id, {}).get("needs", []) if n not in s.needs]
         for n in missing:

@@ -20,7 +20,7 @@ SAFE_ORDER = [("POL_CLEAR", "police_2"), ("POL_HOLD", "police_1"), ("FLD_DETOUR"
 
 def schedule(spec):
     """Earliest start for each step: unit arrived, unit free (ambulances also drive back), needs true."""
-    given, free, steps = {}, {}, []
+    given, free, steps, zone_of = {}, {}, [], {}
     for row in spec:
         oid, unit, extra = row[0], row[1], (row[2] if len(row) > 2 else [])
         o = OPTS[oid]
@@ -28,12 +28,15 @@ def schedule(spec):
         start = int(TRAVEL.get((unit, o["zone"]), 0))
         if unit in free:
             back, was_amb = free[unit]
-            start = max(start, back + (int(TRAVEL[(unit, o["zone"])]) if was_amb else 0))
+            last_zone = zone_of[unit]
+            move = int(TRAVEL[(unit, o["zone"])]) if was_amb else (0 if last_zone == o["zone"] else 2)
+            start = max(start, back + move)
         start = max([start] + [given[n] for n in needs])
         end = start + o["minutes"]
         for g in o["gives"]:
             given.setdefault(g, end)
         free[unit] = (end, any(g.startswith("moved:") for g in o["gives"]))
+        zone_of[unit] = o["zone"]
         steps.append(PlanStep(option_id=oid, department=o["department"], unit=unit, zone=o["zone"],
                               action=o["action"], start=start, end=end, needs=needs, gives=o["gives"],
                               cuts=o["cuts"]))
@@ -174,7 +177,7 @@ class Safe(unittest.TestCase):
         self.assertLess(start, a.end + 9)
         v = run(edit(plan, "AMB_B", start=start, end=start + 3))
         self.assertEqual(v["feasibility"].result, "block", v["feasibility"].reason)
-        self.assertIn("cannot be back", v["feasibility"].reason)
+        self.assertIn("takes casualties to hospital", v["feasibility"].reason)
 
     def test_08_house_b_first(self):
         spec = [r for r in SAFE_ORDER if r[0] not in ("FIRE_A", "RES_A", "AMB_A")]
@@ -213,3 +216,62 @@ class RuleE(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GroupB(unittest.TestCase):
+    def blocks(self, v, judge_name):
+        self.assertEqual(v[judge_name].result, "block", v[judge_name].reason)
+        return v[judge_name].reason
+
+    def test_05_junction_held_then_left_blocks(self):
+        # police_1 holds the junction, then goes to clear the access road while the section is cut
+        spec = [("POL_HOLD", "police_1"), ("EB_SECTION", "eb_crew", ["manned:junction_1"]),
+                ("POL_CLEAR", "police_1")] + [r for r in SAFE_ORDER if r[0] not in ("POL_HOLD", "POL_CLEAR",
+                                                                                   "EB_SECTION")]
+        plan = schedule(spec)
+        reason = self.blocks(run(plan), "safety")
+        self.assertIn("held and then left", reason)
+
+    def test_05_holder_staying_is_fine(self):
+        self.assertNotEqual(run(BASE)["safety"].result, "block")
+
+    def test_06_power_line_off_never_makes_zone_safe(self):
+        plan = drop(BASE, "EB_SECTION", "EB_TEST")
+        plan = Plan(status="ok", steps=[s.model_copy(update={"needs": [n for n in s.needs if "power" not in n]})
+                                        for s in plan.steps])
+        facts = with_fact("power_line", "off")
+        reason = self.blocks(run(plan, facts=facts), "safety")
+        self.assertIn("not confirmed dead", reason)
+
+    def test_07_test_before_cut_ends(self):
+        sec = next(s for s in BASE.steps if s.option_id == "EB_SECTION")
+        plan = edit(BASE, "EB_TEST", start=sec.start + 1, end=sec.start + 4)
+        self.assertIn("before the cut ends", self.blocks(run(plan), "safety"))
+
+    def test_08_hospital_from_links_even_if_fact_says_no(self):
+        plan = schedule(replace(SAFE_ORDER, "EB_SECTION", ("EB_WHOLE", "eb_control", ["manned:junction_1"])))
+        v = run(plan, facts=with_fact("hospital_on_line", "no"))
+        self.assertIn("hospital_1", self.blocks(v, "safety"))
+
+    def test_09_no_travel_between_zones(self):
+        fa = next(s for s in BASE.steps if s.option_id == "FIRE_A")
+        fb = next(s for s in BASE.steps if s.option_id == "FIRE_B")
+        plan = edit(BASE, "FIRE_B", start=fa.end, end=fa.end + (fb.end - fb.start))   # 0 min to move house a -> b
+        self.assertIn("cannot be at house_b before minute", self.blocks(run(plan), "feasibility"))
+
+    def test_09_two_minutes_is_enough(self):
+        fa = next(s for s in BASE.steps if s.option_id == "FIRE_A")
+        fb = next(s for s in BASE.steps if s.option_id == "FIRE_B")
+        self.assertEqual(fb.start, fa.end + 2)
+        self.assertNotEqual(run(BASE)["feasibility"].result, "block")
+
+    def test_10_out_but_never_taken_to_hospital(self):
+        self.assertIn("never taken to hospital", self.blocks(run(drop(BASE, "AMB_B")), "safety"))
+
+    def test_10_nobody_injured_no_ambulance_needed(self):
+        v = run(drop(BASE, "AMB_B"), facts=with_fact("injured", 0))
+        self.assertNotIn("never taken to hospital", v["safety"].reason)
+
+    def test_11_step_shorter_than_work(self):
+        fa = next(s for s in BASE.steps if s.option_id == "FIRE_A")
+        self.assertIn("work takes 8", self.blocks(run(edit(BASE, "FIRE_A", end=fa.start + 3)), "feasibility"))
