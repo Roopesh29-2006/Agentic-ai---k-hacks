@@ -11,6 +11,8 @@ def houses(plan: Plan):
     out or move casualties, plus every zone in data/zones.json whose id starts with 'house'."""
     from .common import zones
     out = {z for z in zones() if z.startswith("house")}
+    hz = _area_hazards() or {}
+    out |= set(hz.get("people", {})) | set(hz.get("burning", {}))
     for s in plan.steps:
         for g in s.gives:
             kind, _, place = g.partition(":")
@@ -29,23 +31,47 @@ def _first_end(plan, condition):
     return min(ends) if ends else None
 
 
+def _area_hazards():
+    """The hazard list module 1's safety judge reads from data/area.json, so both modules judge
+    safety the same way. None when the file has no hazard list (then the defaults below are used)."""
+    try:
+        return load_json(DATA / "area.json").get("hazards")
+    except Exception:
+        return None
+
+
 def hazards(plan: Plan, facts: list[Fact]):
-    """Each hazard: (what, which steps it applies to, minute it is cleared or None, who is exempt)."""
+    """Each hazard: (what, which steps it applies to, minute it is cleared or None).
+    Read from the shared hazard list in data/area.json when it is there."""
+    hz = _area_hazards() or {}
     out = []
-    # Houses count as live until a step confirms the power is dead (rule 1). A caller saying
-    # "power_line = off" is not enough on its own.
-    cleared = _first_end(plan, "power_confirmed:houses")
-    for h in houses(plan):
-        out.append((f"live power at {h}", lambda s, h=h: s.zone == h and s.department != "eb", cleared))
+    # Live power: a zone stays live until a step confirms the power is dead (rule 1). A caller
+    # saying "power_line = off" is not enough on its own.
+    live = hz.get("live", {})
+    until = live.get("until", "power_confirmed:houses")
+    allowed = set(live.get("allowed_units", []))
+    cleared = _first_end(plan, until)
+    for z in sorted(set(live.get("zones", [])) | set(houses(plan))):
+        if allowed:
+            applies = lambda s, z=z: s.zone == z and s.unit not in allowed
+        else:
+            applies = lambda s, z=z: s.zone == z and s.department != "eb"
+        out.append((f"live power at {z}", applies, cleared))
+    # Fire: nobody but the crew putting it out enters a burning house.
     if "fire" in str(_fact(facts, "incident_type", "")):
+        burning = dict(hz.get("burning", {}))
         for h in houses(plan):
-            cleared = _first_end(plan, f"fire_out:{h}")
-            out.append((f"fire in {h}",
-                        lambda s, h=h: s.zone == h and f"fire_out:{h}" not in s.gives, cleared))
-    if _fact(facts, "water_depth") in ("ankle", "knee", "unknown"):
-        cleared = _first_end(plan, "passable:ambulance_route")
+            burning.setdefault(h, f"fire_out:{h}")
+        for z, cond in sorted(burning.items()):
+            out.append((f"fire in {z}",
+                        lambda s, z=z, c=cond: s.zone == z and c not in s.gives, _first_end(plan, cond)))
+    # Flood: ambulances only use the route once it is confirmed passable.
+    fl = hz.get("flooded", {})
+    deep = fl.get("deep", ["ankle", "knee", "unknown"])
+    if _fact(facts, fl.get("when_fact", "water_depth")) in deep:
+        cond = hz.get("ambulance_needs", fl.get("until", "passable:ambulance_route"))
         out.append(("flooded ambulance route",
-                    lambda s: any(g.startswith("moved:") for g in s.gives), cleared))
+                    lambda s: any(g.startswith("moved:") for g in s.gives), _first_end(plan, cond)))
     return out
 
 
