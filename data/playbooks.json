@@ -1,0 +1,352 @@
+{
+ "about": "Incident playbooks: for each incident type, the words that name it, the hazards the safety checks read, and each department's SOP duties for it. The jobs themselves are in data/options.json ('incidents' says which incident types may use a job, 'sop' which SOP duty it carries out). Fire types use the hazards in data/area.json.",
+ "types": {
+  "fire": {
+   "words": "\\b(fire|fires|fyre|fier|burn\\w*|blaze\\w*|flame\\w*|smoke\\w*|smoking|eriy\\w*|erinj\\w*|thee|neruppu|pugai\\w*)\\b",
+   "describe": "a building on fire",
+   "hazards": "area.json"
+  },
+  "fire with flooding": {
+   "words": "\\b(fire|fires|burn\\w*|blaze\\w*|flame\\w*|smoke\\w*|neruppu)\\b",
+   "describe": "a fire while the area is flooded",
+   "hazards": "area.json"
+  },
+  "flood rescue": {
+   "words": "\\b(flood\\w*|water ?logg\\w*|submerged|stranded|inundat\\w*|water level|rising water|vellam)\\b",
+   "describe": "flooding with people stranded or stuck in houses (no fire)",
+   "hazards": "area.json",
+   "sop": {
+    "police": [
+     "Police III-i: deploy policemen and equipment for rescue",
+     "Police III-iv: help people with special needs to evacuation shelters",
+     "Traffic III-i: ensure free passage for fire brigade, ambulance and police vehicles",
+     "Traffic III-ii: divert traffic to alternate roads"
+    ],
+    "eb": [
+     "Power II-iii: disconnect power in vulnerable areas",
+     "Power III-iii: ensure safety from electrical installations at the disaster site",
+     "Power III-i: emergency power lines to medical camps and relief shelters"
+    ],
+    "fire_rescue": [
+     "Fire III-ii: rescue stranded persons",
+     "Fire III-iii: evacuate persons from the affected areas",
+     "Fire I-iii: rescue boats and ancillary equipment kept ready",
+     "Health III-ii: triage (Priority I critical first)",
+     "Health III-iii: mobilise ambulances and mobile dispensaries"
+    ],
+    "flood": [
+     "Irrigation IV-iii: pump out water from submerged low-lying areas",
+     "Irrigation II-ii: high capacity pumps in low-lying areas",
+     "UDA II-iv: use field data to map safe transport routes",
+     "ULB III-iii: transport/evacuate stranded persons, deploy rescue teams"
+    ]
+   },
+   "sources": [
+    "https://en.vikaspedia.in/viewcontent/social-welfare/disaster-management-1/guidelines-on-disaster-management/urban-flood-management/sop-of-various-departments-dealing-with-urban-floods?lgn=en"
+   ]
+  },
+  "earthquake": {
+   "words": "\\b(earthquake\\w*|quake\\w*|tremor\\w*|collaps\\w*|caved in|rubble)\\b",
+   "describe": "an earthquake or building collapse with people trapped",
+   "hazards": {
+    "live": {
+     "zones": [
+      "house_a",
+      "house_b",
+      "section_1"
+     ],
+     "until": "power_confirmed:houses",
+     "off_by": "power_off:houses",
+     "allowed_units": [
+      "eb_crew",
+      "eb_tester"
+     ],
+     "when_fact": "power_line"
+    },
+    "burning": {
+     "house_a": "shored:house_a",
+     "house_b": "shored:house_b"
+    },
+    "flooded": {
+     "zones": [],
+     "until": "passable:ambulance_route",
+     "when_fact": "water_depth",
+     "deep": [
+      "knee",
+      "unknown"
+     ],
+     "warn_units": [
+      "police_1",
+      "police_2",
+      "pump_1"
+     ]
+    },
+    "people": {
+     "house_a": "people_out:house_a",
+     "house_b": "people_out:house_b"
+    },
+    "ambulance_needs": "passable:ambulance_route",
+    "hospital": "hospital_1",
+    "remote_hold_options": [
+     "POL_POWER"
+    ],
+    "far_hospital_options": [
+     "AMB_A_FAR",
+     "AMB_B_FAR"
+    ],
+    "danger_word": "not shored up and may collapse further",
+    "danger_always": true
+   },
+   "sop": {
+    "police": [
+     "Cordon the collapsed buildings and keep onlookers out",
+     "Keep a clear lane for rescue and ambulances (Traffic III-i)",
+     "Police III-ii/iii: assess law and order and patrol against looting"
+    ],
+    "eb": [
+     "Cut power to damaged buildings before anyone goes in (Power III-iii)",
+     "A second person confirms the line is dead"
+    ],
+    "fire_rescue": [
+     "Collapsed structure search and rescue: make the structure safe (shoring) before entry",
+     "Search voids and bring trapped people out; triage Priority I first (Health III-ii)",
+     "Mobilise ambulances; avoid hospitals whose power or building is not confirmed safe"
+    ],
+    "flood": [
+     "Corporation/PWD (Building) IV-ii: shoring of unsafe buildings",
+     "PWD (Building) III-i: monitor damaged structures",
+     "PWD (Roads) IV-i: create emergency access where roads are blocked by rubble"
+    ]
+   },
+   "sources": [
+    "https://ndma.gov.in/sites/default/files/PDF/Guidelines/earthquakes.pdf",
+    "https://www.ndrf.gov.in/sites/default/files/SOP%20on%20CSSR%20Operations.pdf",
+    "Vikaspedia urban flood SOP (department roles, reused for shared duties)"
+   ]
+  },
+  "landslide": {
+   "words": "\\b(landslide\\w*|land ?slip\\w*|mudslide\\w*|slope|bank (collapse\\w*|gave way|caved)|mud)\\b",
+   "describe": "a landslide or riverbank slip hitting houses",
+   "hazards": {
+    "live": {
+     "zones": [
+      "house_a",
+      "house_b",
+      "section_1"
+     ],
+     "until": "power_confirmed:houses",
+     "off_by": "power_off:houses",
+     "allowed_units": [
+      "eb_crew",
+      "eb_tester"
+     ],
+     "when_fact": "power_line"
+    },
+    "burning": {
+     "house_a": "stable:slope",
+     "house_b": "stable:slope"
+    },
+    "flooded": {
+     "zones": [],
+     "until": "passable:ambulance_route",
+     "when_fact": "water_depth",
+     "deep": [
+      "knee",
+      "unknown"
+     ],
+     "warn_units": [
+      "police_1",
+      "police_2",
+      "pump_1"
+     ]
+    },
+    "people": {
+     "house_a": "people_out:house_a",
+     "house_b": "people_out:house_b"
+    },
+    "ambulance_needs": "passable:ambulance_route",
+    "hospital": "hospital_1",
+    "remote_hold_options": [
+     "POL_POWER"
+    ],
+    "far_hospital_options": [
+     "AMB_A_FAR",
+     "AMB_B_FAR"
+    ],
+    "danger_word": "below a slope that is not yet held",
+    "danger_always": true
+   },
+   "sop": {
+    "police": [
+     "Evacuate people from houses below and beside the slip (Police III-iv)",
+     "Cordon the slope and divert traffic (Traffic III-ii)",
+     "Keep a free lane for rescue vehicles (Traffic III-i)"
+    ],
+    "eb": [
+     "Disconnect fallen or exposed lines in the slide area (Power II-iii)",
+     "A second person confirms the line is dead"
+    ],
+    "fire_rescue": [
+     "Do not enter until the slope is checked and held; post a slope watcher",
+     "Dig out and rescue trapped persons (Fire III-ii)",
+     "Mobilise ambulances (Health III-iii)"
+    ],
+    "flood": [
+     "Monitor landslide-prone areas (ULB II-vi) and hold the slipped bank",
+     "Clear debris and restore emergency access (PWD Roads IV-i)"
+    ]
+   },
+   "sources": [
+    "https://sdma.goa.gov.in/sites/default/files/2022-05/landslidessnowavalanches.pdf (NDMA landslide guidelines 2009)",
+    "Vikaspedia urban flood SOP: ULB II-vi monitor landslide-prone areas"
+   ]
+  },
+  "road accident": {
+   "words": "\\b(accident\\w*|crash\\w*|collision\\w*|collided|overturn\\w*|hit by|rammed|pile ?up|vehicle\\w*|car|bus|lorry|truck|bike)\\b",
+   "describe": "a road accident with people trapped in a vehicle",
+   "hazards": {
+    "live": {
+     "zones": [
+      "junction_1",
+      "section_1"
+     ],
+     "until": "power_confirmed:houses",
+     "off_by": "power_off:houses",
+     "allowed_units": [
+      "eb_crew",
+      "eb_tester",
+      "police_1",
+      "police_2"
+     ],
+     "when_fact": "power_line"
+    },
+    "burning": {
+     "junction_1": "safe:crash"
+    },
+    "flooded": {
+     "zones": [],
+     "until": "passable:ambulance_route",
+     "when_fact": "water_depth",
+     "deep": [
+      "knee",
+      "unknown"
+     ],
+     "warn_units": [
+      "police_1",
+      "police_2",
+      "pump_1"
+     ]
+    },
+    "people": {
+     "junction_1": "people_out:junction_1"
+    },
+    "ambulance_needs": "manned:junction_1",
+    "hospital": "hospital_1",
+    "remote_hold_options": [
+     "POL_POWER"
+    ],
+    "far_hospital_options": [
+     "RA_AMB_FAR"
+    ],
+    "danger_word": "has leaking fuel and is not made safe",
+    "danger_always": true,
+    "danger_exempt_units": [
+     "police_1",
+     "police_2"
+    ]
+   },
+   "sop": {
+    "police": [
+     "Take control of traffic at the crash and keep a lane open for rescue (Traffic III-i)",
+     "Divert traffic to alternate roads (Traffic III-ii)",
+     "Protect the scene and record the accident"
+    ],
+    "eb": [
+     "If a pole or line is hit, cut and confirm the power before rescuers touch the vehicle"
+    ],
+    "fire_rescue": [
+     "Make the scene safe first: fuel spill, fire risk, batteries",
+     "Extricate trapped occupants with cutting tools",
+     "Triage and move the critically injured to hospital within the golden hour (Health III-ii/iii)"
+    ],
+    "flood": [
+     "No duty unless the road is blocked by debris or water"
+    ]
+   },
+   "sources": [
+    "NDMA/Health trauma care: golden hour",
+    "Vikaspedia urban flood SOP: Traffic Police III-i/ii, Health III-ii/iii"
+   ]
+  },
+  "gas leak": {
+   "words": "\\b(gas|lpg|cylinder|smell of gas)\\b",
+   "describe": "a gas leak in a house with people inside",
+   "hazards": {
+    "live": {
+     "zones": [
+      "house_a",
+      "section_1"
+     ],
+     "until": "power_confirmed:houses",
+     "off_by": "power_off:houses",
+     "allowed_units": [
+      "eb_crew",
+      "eb_tester"
+     ],
+     "when_fact": "power_line"
+    },
+    "burning": {
+     "house_a": "gas_safe:house_a"
+    },
+    "flooded": {
+     "zones": [],
+     "until": "passable:ambulance_route",
+     "when_fact": "water_depth",
+     "deep": [
+      "knee",
+      "unknown"
+     ],
+     "warn_units": [
+      "police_1",
+      "police_2",
+      "pump_1"
+     ]
+    },
+    "people": {
+     "house_a": "people_out:house_a"
+    },
+    "ambulance_needs": "cordon:gas",
+    "hospital": "hospital_1",
+    "remote_hold_options": [
+     "POL_POWER"
+    ],
+    "far_hospital_options": [
+     "GAS_AMB_FAR"
+    ],
+    "danger_word": "full of leaking gas",
+    "danger_always": true
+   },
+   "sop": {
+    "police": [
+     "Evacuate the street and keep people, vehicles and flames away",
+     "Keep the access clear for fire and ambulances"
+    ],
+    "eb": [
+     "Cut power to the building from outside so no switch makes a spark",
+     "A second person confirms the line is dead"
+    ],
+    "fire_rescue": [
+     "Shut off the leak at the source and ventilate",
+     "Rescue people inside; breathing apparatus only if the gas is still present",
+     "Mobilise ambulances (Health III-iii)"
+    ],
+    "flood": [
+     "No duty unless drains or the road are affected"
+    ]
+   },
+   "sources": [
+    "https://ndma.gov.in/sites/default/files/PDF/Guidelines/chemicaldisaster.pdf (NDMA chemical disaster guidelines)"
+   ]
+  }
+ }
+}
