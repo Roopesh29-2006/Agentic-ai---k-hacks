@@ -8,6 +8,7 @@ from datetime import datetime
 from shared.shapes import Arrival, Plan, TravelTime
 from .common import DATA, ROOT, bases, load_json, roads, route_roads, save_json, zones
 from .cascades import _graph, _paths
+from .estimate import road_estimates, slow_edges
 
 SUMO_TIMEOUT_SECONDS = 300    # one simulation normally takes 5 to 15 s
 NOTES: list[str] = []          # what went wrong in the last SUMO call, shown, never hidden
@@ -98,6 +99,17 @@ def last_move_times() -> dict:
     return dict(_moves.get(_last.get("key"), {}))
 
 
+def _estimate(closed_roads):
+    """Roads nobody reported on, estimated from the closed ones (estimate.py); says so in NOTES."""
+    slow, est = slow_edges(closed_roads), road_estimates(closed_roads)
+    likely = sorted(((e["p"], r) for r, e in est.items() if e["factor"] < 1.0), reverse=True)
+    if likely:
+        NOTES.append("estimated, not reported: " + ", ".join(f"{est[r]['name']} {int(p * 100)}% likely hit too"
+                                                             for p, r in likely[:4])
+                     + f" ({len(slow)} road pieces slowed in SUMO)")
+    return slow, est
+
+
 def travel_times(closed_roads: list[str], dark_junctions: list[str]) -> list[TravelTime]:
     key = _key(closed_roads, dark_junctions)
     if key in _cache:
@@ -120,7 +132,8 @@ def travel_times(closed_roads: list[str], dark_junctions: list[str]) -> list[Tra
             # also keeps SUMO from reopening that road piece for a car starting on it.
             if a != z and Z[a]["edge"] not in closed:
                 trips.append({"id": f"{a}>>{z}", "from": Z[a]["edge"], "to": Z[z]["edge"], "depart": 15 * len(trips)})
-    res = _sumo({"closed_edges": closed, "dark": dark, "trips": trips}) if trips else {}
+    slow, est = _estimate(closed_roads)
+    res = _sumo({"closed_edges": closed, "dark": dark, "slow": slow, "trips": trips}) if trips else {}
     for u in unit_ids():
         b = B.get(u)
         for z in Z:
@@ -135,6 +148,7 @@ def travel_times(closed_roads: list[str], dark_junctions: list[str]) -> list[Tra
     moves = {(a, z): res.get(f"{a}>>{z}", {}).get("minutes") for a in Z for z in Z if a != z}
     save_last_run("travel_times", {
         "closed_roads": list(closed_roads), "dark_junctions": list(dark_junctions),
+        "estimated_roads": est,
         "trips": [{"unit": t.unit, "zone": t.zone, "minutes": t.minutes, "roads": t.route,
                    "edges": res.get(f"{t.unit}>{t.zone}", {}).get("edges", [])} for t in out],
         "moves": [{"from": a, "to": z, "minutes": m, "edges": res.get(f"{a}>>{z}", {}).get("edges", [])}
@@ -203,7 +217,8 @@ def confirm_run(plan: Plan, closed_roads: list[str]) -> list[Arrival]:
                       "depart": free_at[s.unit] * 60})
         came_from[f"{i}:{s.option_id}"] = where.get(s.unit) and last_zone[s.unit]
         where[s.unit], free_at[s.unit], last_zone[s.unit] = Z[s.zone]["edge"], s.end, s.zone
-    res = _sumo({"closed_edges": closed_edges(closed_roads), "dark": dark, "trips": trips})
+    res = _sumo({"closed_edges": closed_edges(closed_roads), "dark": dark, "slow": _estimate(closed_roads)[0],
+                 "trips": trips})
     out = []
     for tid, s in meta:
         if B.get(s.unit, {}).get("remote"):

@@ -5,7 +5,8 @@ Module 3 usage:
     deck = screen.city_map(result["closed_roads"], result["dark_junctions"], result["plan"])
     if deck: st.pydeck_chart(deck)
 
-Grey: open roads. Red: closed roads. Orange: a dark junction. Coloured dots: incident places.
+Grey: open roads. Red: closed roads. Amber: open roads estimated likely hit too (estimate.py,
+kriging from the closed roads; darker = more likely), labelled with the chance. Orange: a dark junction. Coloured dots: incident places.
 Coloured lines: the road route each unit drives in the plan, exactly as SUMO drove it in the last
 arrival check (data/last_run.json). Heat: where people live (data/population.json).
 A step with no SUMO route for this plan (e.g. a replay) gets the shortest open road route on the same
@@ -88,7 +89,19 @@ def city_map(closed_roads=(), dark_junctions=(), plan=None, heat=True):
     bases = {b["unit"]: b for b in m["bases"] if b.get("lat") is not None}
     # One layer per road state with fixed colours: per-row colours on a PathLayer did not draw
     # in Streamlit's map.
-    open_roads = [{"path": e["path"], "name": e["name"]} for e in m["edges"] if e.get("road") not in closed]
+    try:
+        from .estimate import _krige
+        likely = _krige(closed)[0]
+    except Exception as e:
+        likely, _state["problem"] = {}, f"road estimate skipped: {e}"
+    open_roads = [{"path": e["path"], "name": e["name"]} for e in m["edges"]
+                  if e.get("road") not in closed and likely.get(e["id"], 0) < 0.3]
+    guessed = {"likely": [], "maybe": []}
+    for e in m["edges"]:
+        p = likely.get(e["id"], 0)
+        if e.get("road") not in closed and p >= 0.3:
+            guessed["likely" if p >= 0.6 else "maybe"].append(
+                {"path": e["path"], "name": f"{e['name']}: estimated {int(p * 100)}% likely hit too (not reported)"})
     shut_roads = [{"path": e["path"], "name": f"{e['name']} (closed)"} for e in m["edges"] if e.get("road") in closed]
     places = [{"lon": z["lon"], "lat": z["lat"], "name": z["name"],
                "color": [249, 115, 22] if z["id"] in set(dark_junctions or []) else [17, 24, 39]}
@@ -132,6 +145,10 @@ def city_map(closed_roads=(), dark_junctions=(), plan=None, heat=True):
     layers += [
         pdk.Layer("PathLayer", open_roads, get_path="path", get_color=[120, 120, 120], get_width=6,
                   width_min_pixels=1, pickable=True),
+        pdk.Layer("PathLayer", guessed["maybe"], get_path="path", get_color=[253, 186, 116], get_width=12,
+                  width_min_pixels=2, pickable=True),
+        pdk.Layer("PathLayer", guessed["likely"], get_path="path", get_color=[234, 88, 12], get_width=16,
+                  width_min_pixels=2, pickable=True),
         pdk.Layer("PathLayer", shut_roads, get_path="path", get_color=[220, 38, 38], get_width=25,
                   width_min_pixels=3, pickable=True),
         *[pdk.Layer("PathLayer", rows, get_path="path", get_color=COLORS.get(dept, [100, 100, 100]),

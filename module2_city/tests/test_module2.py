@@ -172,5 +172,24 @@ class Simulation(unittest.TestCase):
         self.assertEqual(city.dark_windows(p), {"junction_1": [(13, None)]})
 
 
+class Estimate(unittest.TestCase):
+    """Roads nobody reported on: estimated from the closed roads near them, not assumed open."""
+
+    def test_nearby_road_is_likely_hit_far_road_is_not(self):
+        from module2_city.estimate import road_estimates, slow_edges
+        est = road_estimates(["road_11"])
+        self.assertNotIn("road_11", est)
+        self.assertGreater(est["road_9"]["p"], 0.8)          # touches the closed road
+        self.assertLess(est.get("road_3", {"p": 0})["p"], 0.15)  # far away
+        self.assertTrue(all(0.5 <= s["factor"] < 1 for s in slow_edges(["road_11"])))
+
+    def test_more_closures_change_the_estimate(self):
+        from module2_city.estimate import road_estimates
+        self.assertEqual(road_estimates([]), {})
+        one = road_estimates(["road_9"])["road_4"]["p"]
+        two = road_estimates(["road_9", "road_10"])["road_4"]["p"]
+        self.assertGreater(two, one)
+
+
 if __name__ == "__main__":
     unittest.main()
