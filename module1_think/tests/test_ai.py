@@ -10,7 +10,7 @@ class LimitErr(Exception):
 class AskJson(unittest.TestCase):
     def setUp(self):
         ai._cache.clear()
-        ai._limit_until = 0.0
+        ai._limit_until = 0.0; ai._model_limited.clear()
         self.p = [mock.patch.object(ai, "_key", lambda: "test-key"),
                   mock.patch.object(ai, "_get_client", lambda: None)]
         for p in self.p:
@@ -18,18 +18,33 @@ class AskJson(unittest.TestCase):
 
     def tearDown(self):
         mock.patch.stopall()
-        ai._limit_until = 0.0
+        ai._limit_until = 0.0; ai._model_limited.clear()
 
-    def test_limit_stops_at_once(self):
+    def test_limit_moves_to_backup_then_stops(self):
         calls = []
         def call(model, *a):
             calls.append(model)
             raise LimitErr("RESOURCE_EXHAUSTED")
         with mock.patch.object(ai, "_call", call):
             ans, note = ai.ask_json("s", "u", {})
+            ans2, _ = ai.ask_json("s", "u2", {})
         self.assertIsNone(ans)
-        self.assertEqual(calls, [ai.MODEL])                    # no retry
+        self.assertEqual(calls, [ai.MODEL, ai.BACKUP_MODEL])  # each model once: own quota; then no retry
         self.assertIn("limit", note)
+        self.assertIsNone(ans2)
+
+    def test_limited_model_rests_backup_answers(self):
+        calls = []
+        def call(model, *a):
+            calls.append(model)
+            if model == ai.MODEL:
+                raise LimitErr("RESOURCE_EXHAUSTED")
+            return {"ok": 1}
+        with mock.patch.object(ai, "_call", call):
+            ans, note = ai.ask_json("s", "u", {})
+            ai.ask_json("s", "u2", {})
+        self.assertEqual(ans, {"ok": 1})
+        self.assertEqual(calls, [ai.MODEL, ai.BACKUP_MODEL, ai.BACKUP_MODEL])   # the limited model rests
 
     def test_second_try_uses_backup_model(self):
         calls = []

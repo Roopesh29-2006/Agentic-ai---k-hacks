@@ -54,6 +54,8 @@ def save_last_run(kind, run):
     except Exception:
         old = {}
     old[kind] = {"time": datetime.now().isoformat(timespec="seconds"), **run, "notes": list(NOTES)}
+    if kind == "confirm_run":           # keep a few, so two plans offered side by side both keep their routes
+        old["confirm_history"] = (old.get("confirm_history", []) + [old[kind]])[-6:]
     save_json(path, old)
 
 

@@ -93,34 +93,14 @@ def hold_orders(reason: str) -> list[dict]:
              "order": f"Hold at {u.get('waiting_point', 'your base')}. {reason}"} for u in load_json("units.json")]
 
 
-def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dict:
-    call = Caller()
-    log: list[LogRow] = []
-    fact_names = [f"{f.name}={f.value}" for f in facts]
-    facts, closed, dark = apply_changes(facts, changes)
-    from .incident import activate
-    kind = activate(facts)                    # this incident's SOP jobs and hazards (data/playbooks.json)
-    for c in changes:
-        log.append(LogRow(time=_now(), who=operator, step="change", decision=f"{c.kind} {c.target}",
-                          inputs=[c.note] if c.note else [], result="applied"))
-
-    result = {"status": "", "plan": Plan(status="no_safe_plan"), "verdicts": [], "warnings": [], "arrivals": [],
-              "tries": 0, "history": [], "rejected": [], "hold": [], "notices": call.notices, "samples_used": [],
-              "facts": facts, "closed_roads": closed, "dark_junctions": dark, "operator": operator, "log": log,
-              "message": "", "incident": kind}
-
-    supported = next((f.value for f in facts if f.name == "supported"), "unknown")
-    if supported == "no":
-        text = load_json("area.json")["refuse_text"]
-        result.update(status="refused", message=text)
-        result["plan"] = Plan(status="no_safe_plan", problems=[text])
-        log.append(LogRow(time=_now(), who="planner", step="area check", decision="refused",
-                          inputs=["supported=no"], result=text))
-        return result
-
-    rejected: list[str] = []
+def _search(call, facts, closed, dark, changes, log, fact_names, rejected, tries, label=""):
+    """Propose, check, order and judge until a safe plan is found or there is none. 'rejected' options
+    are left out from the start (used to ask the agents for a second, different plan)."""
+    rejected = list(rejected)
     warnings = []
-    for attempt in range(1, MAX_TRIES + 1):
+    result = {"status": "", "message": "", "hold": [], "plan": Plan(status="no_safe_plan"), "verdicts": [],
+              "warnings": [], "arrivals": [], "tries": 0, "history": []}
+    for attempt in range(1, tries + 1):
         result["tries"] = attempt
         times = call("travel_times", closed, dark)
         proposals = call("propose", facts, times, warnings, list(rejected), changes)
@@ -135,7 +115,7 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
         result["history"].append({"try": attempt, "proposals": proposals, "warnings": warnings, "plan": plan,
                                   "arrivals": arrivals, "verdicts": verdicts, "rejected_before": list(rejected),
                                   "fix_notes": fix_notes})
-        tag = f"try {attempt}"
+        tag = f"{label}try {attempt}"
         for p in proposals:
             log.append(LogRow(time=_now(), who=p.department, step=f"{tag}: propose", decision=p.option_id,
                               inputs=fact_names, options=[p.action], result=p.reason))
@@ -166,9 +146,95 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
         log.append(LogRow(time=_now(), who="planner", step=f"{tag}: reject", decision=", ".join(can_reject),
                           result="; ".join(v.reason for v in blocks)))
     else:
-        why = f"Still blocked after {MAX_TRIES} tries."
+        why = f"Still blocked after {tries} tries."
         result.update(status="hold", message=why, hold=hold_orders(why))
 
+    result["rejected"] = rejected
+    return result
+
+
+# Groups where agents can pick either of two ways; swapping one gives the human a real second choice.
+SWAP_ORDER = ["EB_CUT", "AMB_A", "AMB_B", "RA_AMB", "GAS_AMB", "POL_HOLD", "FLD_ROUTE", "OUT_A", "OUT_B"]
+
+
+def _groups():
+    from collections import defaultdict
+    g = defaultdict(list)
+    for o in load_json("options.json"):
+        g[o["group"]].append(o)
+    return g
+
+
+def _second_plan(call, facts, closed, dark, changes, log, fact_names, first):
+    """Ask the agents for a second safe plan that does one job a different way. Returns its summary or None."""
+    from module2_city import playbooks as pb
+    kind = pb.kind_of(facts)
+    tag = "fire" if kind in ("fire", "fire with flooding") else kind
+    groups = _groups()
+    chosen = {s.option_id for s in first["plan"].steps}
+    tried = 0
+    for gname in SWAP_ORDER + sorted(groups):
+        alts = [o for o in groups.get(gname, []) if tag in o.get("incidents", ["fire"])]
+        used = [o["option_id"] for o in alts if o["option_id"] in chosen]
+        if len(alts) < 2 or not used or tried >= 2:
+            continue
+        tried += 1
+        other = _search(call, facts, closed, dark, changes, log, fact_names, first["rejected"] + used, 2,
+                        label="plan 2, ")
+        if other["status"] == "ok" and {s.option_id for s in other["plan"].steps} != chosen:
+            return _summary(other, 2, first)
+    return None
+
+
+def _summary(found, n, base):
+    plan = found["plan"]
+    ids = {s.option_id for s in plan.steps}
+    acts = {o["option_id"]: o for o in load_json("options.json")}
+    diff = []
+    if base:
+        before = {s.option_id for s in base["plan"].steps}
+        for oid in sorted(ids - before):
+            gone = [b for b in before - ids if acts.get(b, {}).get("group") == acts.get(oid, {}).get("group")]
+            diff.append(f"{acts.get(oid, {}).get('action', oid)}" +
+                        (f" instead of: {acts[gone[0]]['action'].lower()}" if gone else ""))
+    return {"n": n, "plan": plan, "verdicts": found["verdicts"], "warnings": found["warnings"],
+            "arrivals": found["arrivals"], "history": found["history"], "message": found["message"],
+            "last_person_out": plan.last_person_out, "differs": diff}
+
+
+def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dict:
+    call = Caller()
+    log: list[LogRow] = []
+    fact_names = [f"{f.name}={f.value}" for f in facts]
+    facts, closed, dark = apply_changes(facts, changes)
+    from .incident import activate
+    kind = activate(facts)                    # this incident's SOP jobs and hazards (data/playbooks.json)
+    for c in changes:
+        log.append(LogRow(time=_now(), who=operator, step="change", decision=f"{c.kind} {c.target}",
+                          inputs=[c.note] if c.note else [], result="applied"))
+
+    result = {"status": "", "plan": Plan(status="no_safe_plan"), "verdicts": [], "warnings": [], "arrivals": [],
+              "tries": 0, "history": [], "rejected": [], "hold": [], "notices": call.notices, "samples_used": [],
+              "facts": facts, "closed_roads": closed, "dark_junctions": dark, "operator": operator, "log": log,
+              "message": "", "incident": kind}
+
+    supported = next((f.value for f in facts if f.name == "supported"), "unknown")
+    if supported == "no":
+        text = load_json("area.json")["refuse_text"]
+        result.update(status="refused", message=text)
+        result["plan"] = Plan(status="no_safe_plan", problems=[text])
+        log.append(LogRow(time=_now(), who="planner", step="area check", decision="refused",
+                          inputs=["supported=no"], result=text))
+        return result
+
+    rejected: list[str] = []
+    found = _search(call, facts, closed, dark, changes, log, fact_names, [], MAX_TRIES)
+    result.update({k: v for k, v in found.items() if k != "rejected"})
+    rejected = found["rejected"]
+    if found["status"] == "ok":
+        second = _second_plan(call, facts, closed, dark, changes, log, fact_names, found)
+        result["options"] = [_summary(found, 1, None)] + ([second] if second else [])
+        result["chosen"] = 0
     if result["status"] == "hold":
         log.append(LogRow(time=_now(), who="planner", step="hold", decision="all units hold",
                           result=result["message"]))
@@ -228,6 +294,9 @@ def compare_plans(result: dict) -> dict:
     notes = list(call.notices)
     if call.samples_used:
         notes.append("Comparison uses sample answers (not real) for: " + ", ".join(PLAIN.get(n, n) for n in sorted(call.samples_used)))
+    for opt in result.get("options", []):
+        opt["score"] = (s_ours.model_dump() if opt["plan"] is ours and s_ours else
+                        call("score", opt["plan"], facts).model_dump())
     result["compare"] = {"ours": s_ours.model_dump() if s_ours else None, "alone": s_alone.model_dump(),
                          "alone_plan": alone.model_dump(), "notes": notes}
     return result

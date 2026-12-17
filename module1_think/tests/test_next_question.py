@@ -2,6 +2,9 @@
 import unittest
 from shared.shapes import Fact
 from module1_think.api import next_question
+from module1_think import questions
+
+questions.USE_AI = False      # these tests check the plain order; the AI wording is tested in test_questions_ai
 
 
 def fact(name, value, source="caller"):

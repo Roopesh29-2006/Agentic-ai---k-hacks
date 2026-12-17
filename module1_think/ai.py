@@ -39,7 +39,8 @@ log = logging.getLogger("module1.ai")
 _cache: dict[str, dict] = {}
 _saved = None
 _lock = threading.Lock()
-_limit_until = 0.0
+_limit_until = 0.0                # every model is at its limit until then
+_model_limited: dict = {}         # model -> time its own limit pause ends (each model has its own quota)
 _client = None
 _pool = ThreadPoolExecutor(max_workers=8)
 
@@ -174,6 +175,8 @@ def ask_json(system: str, user: str, schema: dict, check=None):
         return None, "limit: AI limit reached earlier; not asking again yet"
     problems, kinds = [], []
     for model in _models():
+        if time.time() < _model_limited.get(model, 0):
+            continue                                     # this model is resting; its backup has its own quota
         try:
             if model != GROQ_MODEL:
                 _get_client()                            # set up outside the 6 s timer: start-up is not slowness
@@ -186,10 +189,10 @@ def ask_json(system: str, user: str, schema: dict, check=None):
             return answer, model
         except Exception as e:                           # never let the AI break the control room
             if _is_limit(e):
-                _limit_until = time.time() + LIMIT_PAUSE_SECONDS
-                note = f"limit: AI limit reached ({model}); fallback used at once"
-                log.warning(note)
-                return None, note
+                _model_limited[model] = time.time() + LIMIT_PAUSE_SECONDS
+                problems.append(f"{model}: at its limit")
+                kinds.append("limit")
+                continue
             if isinstance(e, Slow) or "timeout" in str(e).lower() or "Timeout" in type(e).__name__:
                 kinds.append("too slow")
                 problems.append(f"{model}: too slow (over {TIMEOUT_SECONDS} s)")
@@ -200,6 +203,11 @@ def ask_json(system: str, user: str, schema: dict, check=None):
             if msg:
                 text += f": {msg[:120]}"
             problems.append(_safe(f"{model}: {text}"))
+    if kinds and all(k == "limit" for k in kinds) or (not kinds and _models()):
+        _limit_until = min(_model_limited.values(), default=time.time() + LIMIT_PAUSE_SECONDS)
+        note = "limit: AI limit reached (" + ", ".join(_models()) + "); fallback used at once"
+        log.warning(note)
+        return None, note
     kind = kinds[-1] if kinds else "failed"
     note = f"{kind}: AI failed {len(problems)}x (" + "; ".join(problems) + ")"
     log.warning(note)

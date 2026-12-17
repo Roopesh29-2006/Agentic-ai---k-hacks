@@ -1,5 +1,5 @@
 {
- "about": "Incident playbooks: for each incident type, the words that name it, the hazards the safety checks read, and each department's SOP duties for it. The jobs themselves are in data/options.json ('incidents' says which incident types may use a job, 'sop' which SOP duty it carries out). Fire types use the hazards in data/area.json.",
+ "about": "Incident playbooks: for each incident type, the words that name it, the hazards the safety checks read, and each department's SOP duties for it. The jobs themselves are in data/options.json ('incidents' says which incident types may use a job, 'sop' which SOP duty it carries out). Fire types use the hazards in data/area.json. 'ask': the facts each department's agent may ask about for this incident, most important first (module1_think/questions.py); a missing 'ask' means the fire list.",
  "types": {
   "fire": {
    "words": "\\b(fire|fires|fyre|fier|burn\\w*|blaze\\w*|flame\\w*|smoke\\w*|smoking|eriy\\w*|erinj\\w*|thee|neruppu|pugai\\w*)\\b",
@@ -43,6 +43,95 @@
    },
    "sources": [
     "https://en.vikaspedia.in/viewcontent/social-welfare/disaster-management-1/guidelines-on-disaster-management/urban-flood-management/sop-of-various-departments-dealing-with-urban-floods?lgn=en"
+   ],
+   "ask": [
+    {
+     "fact": "people_inside",
+     "asked_by": "fire_rescue",
+     "text": "Are people stranded in houses or on roofs?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume people are stranded"
+    },
+    {
+     "fact": "water_depth",
+     "asked_by": "flood",
+     "text": "How deep is the water on the access road?",
+     "answers": {
+      "Dry": "dry",
+      "Ankle": "ankle",
+      "Knee": "knee"
+     },
+     "safer": "knee",
+     "safer_words": "Treat the water as knee-deep"
+    },
+    {
+     "fact": "water_rising",
+     "asked_by": "flood",
+     "text": "Is the water still rising?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume the water is rising",
+     "heard": {
+      "words": "(water|level)[^.]*\\b(rising|going up|increasing)",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "power_line",
+     "asked_by": "eb",
+     "text": "Are power lines live in the flooded streets?",
+     "answers": {
+      "Live": "live",
+      "Off": "off"
+     },
+     "safer": "live",
+     "safer_words": "Treat the lines as live"
+    },
+    {
+     "fact": "injured",
+     "asked_by": "fire_rescue",
+     "text": "How many people are injured?",
+     "answers": {},
+     "safer": 1,
+     "safer_words": "Assume at least one person is injured"
+    },
+    {
+     "fact": "closed_roads",
+     "asked_by": "police",
+     "text": "Which roads are blocked? (road ids, comma separated)",
+     "answers": {},
+     "safer": [],
+     "safer_words": "Plan with no roads known closed; units must report blocked roads"
+    },
+    {
+     "fact": "hospital_on_line",
+     "asked_by": "eb",
+     "text": "Is a hospital fed by the same power line?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a hospital is on the line"
+    },
+    {
+     "fact": "hospital_backup",
+     "asked_by": "eb",
+     "text": "Is the hospital's backup power confirmed?",
+     "answers": {
+      "Yes": "confirmed",
+      "No": "failed"
+     },
+     "safer": "failed",
+     "safer_words": "Treat the backup as failed"
+    }
    ]
   },
   "earthquake": {
@@ -122,6 +211,98 @@
     "https://ndma.gov.in/sites/default/files/PDF/Guidelines/earthquakes.pdf",
     "https://www.ndrf.gov.in/sites/default/files/SOP%20on%20CSSR%20Operations.pdf",
     "Vikaspedia urban flood SOP (department roles, reused for shared duties)"
+   ],
+   "ask": [
+    {
+     "fact": "people_inside",
+     "asked_by": "fire_rescue",
+     "text": "Are people trapped under collapsed buildings?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume people are trapped"
+    },
+    {
+     "fact": "injured",
+     "asked_by": "fire_rescue",
+     "text": "How many people are injured?",
+     "answers": {},
+     "safer": 1,
+     "safer_words": "Assume at least one person is injured"
+    },
+    {
+     "fact": "gas_smell",
+     "asked_by": "fire_rescue",
+     "text": "Is there a smell of gas near the collapse?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume gas is leaking",
+     "heard": {
+      "words": "smell\\w* of gas|gas (leak|smell)\\w*",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "power_line",
+     "asked_by": "eb",
+     "text": "Are power lines down or live near the collapse?",
+     "answers": {
+      "Live": "live",
+      "Off": "off"
+     },
+     "safer": "live",
+     "safer_words": "Treat the lines as live"
+    },
+    {
+     "fact": "aftershocks",
+     "asked_by": "police",
+     "text": "Are aftershocks still being felt?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume aftershocks can come",
+     "heard": {
+      "words": "aftershock\\w*|tremors? (again|continu\\w*|still)",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "closed_roads",
+     "asked_by": "police",
+     "text": "Which roads are blocked? (road ids, comma separated)",
+     "answers": {},
+     "safer": [],
+     "safer_words": "Plan with no roads known closed; units must report blocked roads"
+    },
+    {
+     "fact": "hospital_on_line",
+     "asked_by": "eb",
+     "text": "Is a hospital fed by the same power line?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a hospital is on the line"
+    },
+    {
+     "fact": "hospital_backup",
+     "asked_by": "eb",
+     "text": "Is the hospital's backup power confirmed?",
+     "answers": {
+      "Yes": "confirmed",
+      "No": "failed"
+     },
+     "safer": "failed",
+     "safer_words": "Treat the backup as failed"
+    }
    ]
   },
   "landslide": {
@@ -199,6 +380,83 @@
    "sources": [
     "https://sdma.goa.gov.in/sites/default/files/2022-05/landslidessnowavalanches.pdf (NDMA landslide guidelines 2009)",
     "Vikaspedia urban flood SOP: ULB II-vi monitor landslide-prone areas"
+   ],
+   "ask": [
+    {
+     "fact": "people_inside",
+     "asked_by": "fire_rescue",
+     "text": "Are people buried or trapped by the slide?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume people are trapped"
+    },
+    {
+     "fact": "slope_moving",
+     "asked_by": "flood",
+     "text": "Is the slope still moving or cracking?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume the slope is still moving",
+     "heard": {
+      "words": "(still|keeps?) (moving|sliding|cracking)|cracks? (widen|appear)",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "injured",
+     "asked_by": "fire_rescue",
+     "text": "How many people are injured?",
+     "answers": {},
+     "safer": 1,
+     "safer_words": "Assume at least one person is injured"
+    },
+    {
+     "fact": "power_line",
+     "asked_by": "eb",
+     "text": "Did the slide bring down power lines?",
+     "answers": {
+      "Live": "live",
+      "Off": "off"
+     },
+     "safer": "live",
+     "safer_words": "Treat the lines as live"
+    },
+    {
+     "fact": "closed_roads",
+     "asked_by": "police",
+     "text": "Which roads are blocked? (road ids, comma separated)",
+     "answers": {},
+     "safer": [],
+     "safer_words": "Plan with no roads known closed; units must report blocked roads"
+    },
+    {
+     "fact": "hospital_on_line",
+     "asked_by": "eb",
+     "text": "Is a hospital fed by the same power line?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a hospital is on the line"
+    },
+    {
+     "fact": "hospital_backup",
+     "asked_by": "eb",
+     "text": "Is the hospital's backup power confirmed?",
+     "answers": {
+      "Yes": "confirmed",
+      "No": "failed"
+     },
+     "safer": "failed",
+     "safer_words": "Treat the backup as failed"
+    }
    ]
   },
   "road accident": {
@@ -276,6 +534,98 @@
    "sources": [
     "NDMA/Health trauma care: golden hour",
     "Vikaspedia urban flood SOP: Traffic Police III-i/ii, Health III-ii/iii"
+   ],
+   "ask": [
+    {
+     "fact": "people_inside",
+     "asked_by": "fire_rescue",
+     "text": "Are people trapped inside the vehicles?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume people are trapped"
+    },
+    {
+     "fact": "injured",
+     "asked_by": "fire_rescue",
+     "text": "How many people are injured?",
+     "answers": {},
+     "safer": 1,
+     "safer_words": "Assume at least one person is injured"
+    },
+    {
+     "fact": "fuel_leak",
+     "asked_by": "fire_rescue",
+     "text": "Is fuel leaking or is there smoke from a vehicle?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume fuel is leaking",
+     "heard": {
+      "words": "\\b(fuel|petrol|diesel)\\b[^.]*\\b(leak\\w*|spill\\w*)|\\bsmok\\w+",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "power_line",
+     "asked_by": "eb",
+     "text": "Did the crash hit a power pole or line?",
+     "answers": {
+      "Yes, line live": "live",
+      "No / power off": "off"
+     },
+     "safer": "live",
+     "safer_words": "Treat the line as live"
+    },
+    {
+     "fact": "crowd",
+     "asked_by": "police",
+     "text": "Is a crowd gathering at the scene?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a crowd is gathering",
+     "heard": {
+      "words": "\\bcrowd\\w*|people gather\\w*|onlookers",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "closed_roads",
+     "asked_by": "police",
+     "text": "Which roads are blocked? (road ids, comma separated)",
+     "answers": {},
+     "safer": [],
+     "safer_words": "Plan with no roads known closed; units must report blocked roads"
+    },
+    {
+     "fact": "hospital_on_line",
+     "asked_by": "eb",
+     "text": "Is a hospital fed by the same power line?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a hospital is on the line"
+    },
+    {
+     "fact": "hospital_backup",
+     "asked_by": "eb",
+     "text": "Is the hospital's backup power confirmed?",
+     "answers": {
+      "Yes": "confirmed",
+      "No": "failed"
+     },
+     "safer": "failed",
+     "safer_words": "Treat the backup as failed"
+    }
    ]
   },
   "gas leak": {
@@ -346,6 +696,98 @@
    },
    "sources": [
     "https://ndma.gov.in/sites/default/files/PDF/Guidelines/chemicaldisaster.pdf (NDMA chemical disaster guidelines)"
+   ],
+   "ask": [
+    {
+     "fact": "people_inside",
+     "asked_by": "fire_rescue",
+     "text": "Are people still inside the affected building?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume people are inside"
+    },
+    {
+     "fact": "gas_shut",
+     "asked_by": "fire_rescue",
+     "text": "Has the gas valve or cylinder been shut off?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "no",
+     "safer_words": "Assume the gas is still flowing",
+     "heard": {
+      "words": "(valve|cylinder|supply)[^.]*\\b(shut|closed|turned off)",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "power_line",
+     "asked_by": "eb",
+     "text": "Is power still on in the building? (a spark can ignite the gas)",
+     "answers": {
+      "On": "live",
+      "Off": "off"
+     },
+     "safer": "live",
+     "safer_words": "Treat the power as on"
+    },
+    {
+     "fact": "injured",
+     "asked_by": "fire_rescue",
+     "text": "How many people are injured?",
+     "answers": {},
+     "safer": 1,
+     "safer_words": "Assume at least one person is injured"
+    },
+    {
+     "fact": "crowd",
+     "asked_by": "police",
+     "text": "Is a crowd gathering near the building?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a crowd is gathering",
+     "heard": {
+      "words": "\\bcrowd\\w*|people gather\\w*|onlookers",
+      "value": "yes"
+     }
+    },
+    {
+     "fact": "closed_roads",
+     "asked_by": "police",
+     "text": "Which roads are blocked? (road ids, comma separated)",
+     "answers": {},
+     "safer": [],
+     "safer_words": "Plan with no roads known closed; units must report blocked roads"
+    },
+    {
+     "fact": "hospital_on_line",
+     "asked_by": "eb",
+     "text": "Is a hospital fed by the same power line?",
+     "answers": {
+      "Yes": "yes",
+      "No": "no"
+     },
+     "safer": "yes",
+     "safer_words": "Assume a hospital is on the line"
+    },
+    {
+     "fact": "hospital_backup",
+     "asked_by": "eb",
+     "text": "Is the hospital's backup power confirmed?",
+     "answers": {
+      "Yes": "confirmed",
+      "No": "failed"
+     },
+     "safer": "failed",
+     "safer_words": "Treat the backup as failed"
+    }
    ]
   }
  }
