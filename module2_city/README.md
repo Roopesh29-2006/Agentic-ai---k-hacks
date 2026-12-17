@@ -33,3 +33,16 @@ The city itself: real roads, travel times, and what breaks when something is swi
 
 ## Try it
 `python -m shared.check 2` then `python -m module2_city.demo`
+
+## City map for the screen
+
+`module2_city/screen.py` draws the real road map with pydeck: closed roads in red, a line from each
+unit's base to its job, the incident places, and where people live (heatmap). Module 3 can show it with:
+
+```python
+from module2_city import screen
+deck = screen.city_map(result["closed_roads"], result["dark_junctions"], result["plan"])
+if deck:
+    st.pydeck_chart(deck, height=460)
+```
+It never raises. If the map can't be drawn it returns None and `screen.problem()` says why.
