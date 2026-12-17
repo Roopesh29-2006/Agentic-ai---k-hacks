@@ -28,7 +28,14 @@ SECOND_CALLER = r"\b(second|another|other|2nd)\s+caller\b|\bcaller\s+(2|two)\b|\
 # A fire is accepted only if its quote has one of these words (English, common misspellings, Tamil-English).
 FIRE_WORDS = r"\b(fire|fires|fyre|fier|burn\w*|blaze\w*|flame\w*|smoke\w*|smoking|eriy\w*|erinj\w*|thee|" \
              r"neruppu|pugai\w*)\b"
-WATER_WORDS = r"flood|water|thanni|vellam"
+WATER_WORDS = r"flood\w*|flod\w*|flud\w*|water\w*|watter\w*|wter|thanni|thanneer|thaneer|vellam|submerg\w*|" \
+              r"drown\w*|under\s+water|knee\s+deep|waist\s+deep"
+# People who cannot get out by themselves (English, misspellings, Tamil-English: maatti = stuck, kaapathu = save).
+STUCK_WORDS = r"\b(trap\w*|stuck|stuk|strand\w*|marooned|(?:can'?t|cannot|unable to)\s+(?:get|come|go)\s+out|" \
+              r"on\s+the\s+(?:roof|terrace)|rescue\w*|resque|help|save\s+(?:us|them|me)|people\s+inside|" \
+              r"inside\s+the\s+house|maatti\w*|maati\w*|matti\w*|mati\w*kitt\w*|sikki\w*|kaapa?a?thu\w*|" \
+              r"kapa?a?thu\w*)\b"
+FLOOD_RESCUE = "flood rescue"
 GENERIC_PLACE_WORDS = {"road", "rd", "street", "st", "lane", "nagar", "main", "the"}
 SAME_ONLY = {"incident_type", "place"}      # "the same fire" confirms what and where, nothing else
 
@@ -74,7 +81,8 @@ Return only facts the report clearly states. If unsure, leave the fact out. Neve
 happening_now: "yes" if the report is about an emergency happening now, "no" if it is about the past or
 not an emergency (for example a question about an old fire), "unclear" otherwise.
 For every fact, "quote" must be words copied exactly from the report (a short phrase) that state it.
-- incident_type: "fire with flooding" (fire and water/flooding), "fire", or "other" for anything else.
+- incident_type: "fire with flooding" (fire and water/flooding), "fire", "flood rescue" (water or flooding with
+  people stuck or trapped, and no fire), or "other" for anything else.
 - place: the place words exactly as written in the report.
 - people_inside: "yes" if someone is still inside, trapped, stuck or missing in the building.
 - injured: a whole number of injured or burnt people, only if a number is given ("nobody else is hurt" = 0).
@@ -196,7 +204,18 @@ def check_raw(raw: dict, text: str) -> tuple[dict[str, tuple[Any, str, str]], li
             dropped.append(f"{name}={value!r}: {why}")
             continue
         q2 = str(item.get("second_caller_quote") or "")
-        if name == "incident_type" and value != OTHER and not re.search(FIRE_WORDS, quote.lower()):
+        if name == "incident_type" and value == FLOOD_RESCUE:
+            whole = text.lower()
+            why_flood = ("a fire word is in the report" if re.search(FIRE_WORDS, whole) else
+                         "no water word in the report" if not re.search(WATER_WORDS, whole) else
+                         "nobody is said to be stuck" if not re.search(STUCK_WORDS, whole) else
+                         "no water or stuck word in the quote"
+                         if not re.search(WATER_WORDS + "|" + STUCK_WORDS, quote.lower()) else None)
+            if why_flood:
+                dropped.append(f"incident_type='flood rescue': {why_flood}, stored as unknown")
+                keep[name] = ("unknown", quote.strip(), "")
+                continue
+        elif name == "incident_type" and value != OTHER and not re.search(FIRE_WORDS, quote.lower()):
             dropped.append(f"incident_type={value!r}: no fire word in the quote, stored as unknown")
             keep[name] = ("unknown", quote.strip(), "")
             continue
@@ -228,6 +247,8 @@ def keyword_reader(text: str) -> dict:
 
     if re.search(FIRE_WORDS, low):
         add("incident_type", "fire with flooding" if re.search(WATER_WORDS, low) else "fire", FIRE_WORDS)
+    elif re.search(WATER_WORDS, low) and re.search(STUCK_WORDS, low):
+        add("incident_type", FLOOD_RESCUE, WATER_WORDS)
     else:
         add("incident_type", OTHER, r"gas|leak|accident|collaps|crash|explos|flood|landslide|riot")
     known = next((p for p in AREA["places"] if p.lower() in low), None)
@@ -239,7 +260,8 @@ def keyword_reader(text: str) -> dict:
     m = re.search(num + r"\s+(?:\w+\s+){0,2}?(?:injured|hurt|burnt|burned|wounded)", low)
     if m:
         add("injured", int(m.group(1)) if m.group(1).isdigit() else NUM_WORDS[m.group(1)], re.escape(m.group(0)))
-    add("people_inside", "yes", r"trapped|inside|stuck")
+    add("people_inside", "yes", r"trapped|inside|stuck|stuk|strand\w*|marooned|on the (?:roof|terrace)|maatti\w*|"
+                                r"maati\w*|matti\w*|sikki\w*")
     add("power_line", "live", r"live (wire|line)|sparking|line is live|power is (still )?on")
     for d in ("knee", "ankle"):
         if d in low:

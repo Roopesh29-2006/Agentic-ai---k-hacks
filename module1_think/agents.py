@@ -18,6 +18,19 @@ from . import ai
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 OPTIONS = json.loads((DATA / "options.json").read_text(encoding="utf-8"))
+FIRE, FLOOD_RESCUE, HOSPITAL_FAILURE = "fire", "flood rescue", "hospital power failure"
+
+
+def incident_of(facts) -> str:
+    """The incident the options are for. "fire" and "fire with flooding" are fire. Unknown stays fire, as before."""
+    v = str(next((f.value for f in facts if f.name == "incident_type"), "")).lower()
+    return v if v in (FLOOD_RESCUE, HOSPITAL_FAILURE) else FIRE
+
+
+def options_for(facts) -> list[dict]:
+    """Agents see only the options for this incident."""
+    inc = incident_of(facts)
+    return [o for o in OPTIONS if inc in o.get("incidents", [FIRE])]
 ZONES = {z["id"]: z["name"] for z in json.loads((DATA / "zones.json").read_text(encoding="utf-8"))}
 UNITS = {u["id"]: u["name"] for u in json.loads((DATA / "units.json").read_text(encoding="utf-8"))}
 DEPARTMENTS = ["police", "eb", "fire_rescue", "flood"]
@@ -98,10 +111,10 @@ def _rejected_why(rejected, warnings):
     return {r: "; ".join(w.text for w in warnings if w.option_id == r) or "blocked by the judges" for r in rejected}
 
 
-def available_gives(times, rejected, changes):
-    """What the plan can still make true: gives of options that are not rejected and still have a unit."""
+def available_gives(times, rejected, changes, facts=()):
+    """What the plan can still make true: gives of this incident's options not rejected and still with a unit."""
     blocked = _blocked_units(changes)
-    return {g for o in OPTIONS if o["option_id"] not in rejected and _allowed_units(o, times, blocked)
+    return {g for o in options_for(facts) if o["option_id"] not in rejected and _allowed_units(o, times, blocked)
             for g in o["gives"]}
 
 
@@ -112,9 +125,9 @@ def _ready(travel, work):
 def agent_view(dept, facts, times, warnings, rejected, changes):
     """The exact, sorted input one agent gets. Same view -> same AI answer reused."""
     blocked = _blocked_units(changes)
-    mine = [o for o in OPTIONS if o["department"] == dept]
+    mine = [o for o in options_for(facts) if o["department"] == dept]
     live_warnings = [w for w in warnings if not _warning_answered(w, facts)]
-    avail = available_gives(times, rejected, changes)
+    avail = available_gives(times, rejected, changes, facts)
 
     def hit_text(w):
         if w.fix_need and w.fix_need not in avail:
@@ -451,7 +464,7 @@ def propose(facts: list[Fact], times: list[TravelTime], warnings: list[CascadeWa
     LAST_RUN.clear()
     LAST_PICKS.clear()
     LAST_STATS.clear()
-    avail = available_gives(times, rejected, changes)
+    avail = available_gives(times, rejected, changes, facts)
     t, stats = converse(facts, times, warnings, rejected, changes, _pool)
     finals = dict(t.finals)
 

@@ -14,7 +14,12 @@
    "manned:junction_1"
   ],
   "cuts": [],
-  "group": "POL_HOLD"
+  "group": "POL_HOLD",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "POL_POWER",
@@ -31,7 +36,12 @@
    "manned:junction_1"
   ],
   "cuts": [],
-  "group": "POL_HOLD"
+  "group": "POL_HOLD",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "POL_CLEAR",
@@ -48,7 +58,12 @@
    "clear:access_road"
   ],
   "cuts": [],
-  "group": "POL_CLEAR"
+  "group": "POL_CLEAR",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "EB_WHOLE",
@@ -66,7 +81,12 @@
   "cuts": [
    "feeder_1"
   ],
-  "group": "EB_CUT"
+  "group": "EB_CUT",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "EB_SECTION",
@@ -84,7 +104,12 @@
   "cuts": [
    "section_1"
   ],
-  "group": "EB_CUT"
+  "group": "EB_CUT",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "EB_POLE",
@@ -102,7 +127,12 @@
   "cuts": [
    "pole_1"
   ],
-  "group": "EB_CUT"
+  "group": "EB_CUT",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "EB_TEST",
@@ -120,7 +150,12 @@
    "power_confirmed:houses"
   ],
   "cuts": [],
-  "group": "EB_TEST"
+  "group": "EB_TEST",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "FIRE_A",
@@ -139,7 +174,11 @@
    "fire_out:house_a"
   ],
   "cuts": [],
-  "group": "FIRE_A"
+  "group": "FIRE_A",
+  "incidents": [
+   "fire"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "FIRE_B",
@@ -158,7 +197,11 @@
    "fire_out:house_b"
   ],
   "cuts": [],
-  "group": "FIRE_B"
+  "group": "FIRE_B",
+  "incidents": [
+   "fire"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "RES_A",
@@ -176,7 +219,11 @@
    "people_out:house_a"
   ],
   "cuts": [],
-  "group": "RES_A"
+  "group": "RES_A",
+  "incidents": [
+   "fire"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "RES_B",
@@ -194,7 +241,101 @@
    "people_out:house_b"
   ],
   "cuts": [],
-  "group": "RES_B"
+  "group": "RES_B",
+  "incidents": [
+   "fire"
+  ],
+  "sop": "our rule"
+ },
+ {
+  "option_id": "BOAT_A",
+  "department": "fire_rescue",
+  "action": "Bring people out of house A by boat",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_a",
+  "minutes": 12,
+  "needs": [
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "people_out:house_a"
+  ],
+  "cuts": [],
+  "group": "OUT_A",
+  "sop": "Fire III-ii, III-iii",
+  "incidents": [
+   "flood rescue"
+  ]
+ },
+ {
+  "option_id": "TRUCK_A",
+  "department": "fire_rescue",
+  "action": "Bring people out of house A with the fire engine",
+  "units": [
+   "engine_1"
+  ],
+  "zone": "house_a",
+  "minutes": 8,
+  "needs": [
+   "power_confirmed:houses",
+   "clear:access_road"
+  ],
+  "gives": [
+   "people_out:house_a"
+  ],
+  "cuts": [],
+  "group": "OUT_A",
+  "sop": "Fire III-ii, III-iii",
+  "incidents": [
+   "flood rescue"
+  ]
+ },
+ {
+  "option_id": "BOAT_B",
+  "department": "fire_rescue",
+  "action": "Bring people out of house B by boat",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_b",
+  "minutes": 10,
+  "needs": [
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "people_out:house_b"
+  ],
+  "cuts": [],
+  "group": "OUT_B",
+  "sop": "Fire III-ii, III-iii",
+  "incidents": [
+   "flood rescue"
+  ]
+ },
+ {
+  "option_id": "TRUCK_B",
+  "department": "fire_rescue",
+  "action": "Bring people out of house B with the fire engine",
+  "units": [
+   "engine_1"
+  ],
+  "zone": "house_b",
+  "minutes": 6,
+  "needs": [
+   "power_confirmed:houses",
+   "clear:access_road"
+  ],
+  "gives": [
+   "people_out:house_b"
+  ],
+  "cuts": [],
+  "group": "OUT_B",
+  "sop": "Fire III-ii, III-iii",
+  "incidents": [
+   "flood rescue"
+  ]
  },
  {
   "option_id": "FLD_PUMP",
@@ -210,7 +351,13 @@
    "passable:ambulance_route"
   ],
   "cuts": [],
-  "group": "FLD_ROUTE"
+  "group": "FLD_ROUTE",
+  "incidents": [
+   "fire",
+   "flood rescue",
+   "hospital power failure"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "FLD_DETOUR",
@@ -226,7 +373,13 @@
    "passable:ambulance_route"
   ],
   "cuts": [],
-  "group": "FLD_ROUTE"
+  "group": "FLD_ROUTE",
+  "incidents": [
+   "fire",
+   "flood rescue",
+   "hospital power failure"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "AMB_A",
@@ -246,7 +399,12 @@
    "moved:house_a"
   ],
   "cuts": [],
-  "group": "AMB_A"
+  "group": "AMB_A",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "AMB_A_FAR",
@@ -266,7 +424,12 @@
    "moved:house_a"
   ],
   "cuts": [],
-  "group": "AMB_A"
+  "group": "AMB_A",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "AMB_B",
@@ -286,7 +449,12 @@
    "moved:house_b"
   ],
   "cuts": [],
-  "group": "AMB_B"
+  "group": "AMB_B",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  },
  {
   "option_id": "AMB_B_FAR",
@@ -306,6 +474,11 @@
    "moved:house_b"
   ],
   "cuts": [],
-  "group": "AMB_B"
+  "group": "AMB_B",
+  "incidents": [
+   "fire",
+   "flood rescue"
+  ],
+  "sop": "our rule"
  }
 ]

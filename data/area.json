@@ -5,7 +5,8 @@
  ],
  "incident_types": [
   "fire with flooding",
-  "fire"
+  "fire",
+  "flood rescue"
  ],
  "refuse_text": "This demo covers fires on River View Road, Kotturpuram only.",
  "hazards": {
