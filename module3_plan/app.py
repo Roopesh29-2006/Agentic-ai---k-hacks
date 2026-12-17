@@ -20,7 +20,8 @@ from module3_plan import report as rpt  # noqa: E402
 from module3_plan.api import run_pipeline  # noqa: E402
 from module3_plan.pipeline import PLAIN, Caller, compare_plans, load_json, load_result  # noqa: E402
 
-st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide")
+st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide",
+                   initial_sidebar_state="expanded")
 st.markdown("<style>" + (Path(__file__).parent / "style.css").read_text(encoding="utf-8") + "</style>",
             unsafe_allow_html=True)
 
@@ -372,26 +373,11 @@ if ss.facts and fact_value("supported") != "no":
                         ss.guesses.append(f"{q.fact}: not known. Safer guess: {q.if_unknown}"); st.rerun()
             st.caption(f"If you don't know: {q.if_unknown}")
     show_notices(call.notices)
-for g in ss.guesses:
-    st.caption("Not known → " + g)
-
-# ---------- facts so far ----------
-with st.container(key="card_facts"):
-    st.markdown("#### :material/fact_check: Facts so far")
-    if ss.facts:
-        st.dataframe(pd.DataFrame([{"fact": f.name, "value": ", ".join(ROADS.get(x, x) for x in f.value)
-                                    if isinstance(f.value, list) else str(f.value), "source": f.source,
-                                    "second source": f.second_source or "", "trust": f.label, "time": f.time}
-                                   for f in facts_list()]), hide_index=True, width="stretch")
-    else:
-        st.caption("No facts yet. Describe the incident above, or use the department buttons.")
-
 # ---------- make the plan ----------
 ready = known("incident_type") and known("place") and fact_value("supported") != "no"
-if not ready:
-    st.caption("“Make the plan” works once the incident type and the place are known.")
 if st.button("Make the plan", type="primary", disabled=not ready, key="make_plan", width="stretch",
-             icon=":material/route:"):
+             icon=":material/route:", help=None if ready else
+             "Works once the incident type and the place are known: describe the incident or use a department button."):
     with st.spinner("Working out a safe order…"):
         make_the_plan()
 
@@ -491,14 +477,23 @@ def report_dialog():
     ch = rpt.charts(g)
     with st.container(key="card_r_gantt"):
         st.markdown("#### Every unit’s jobs over time")
-        st.altair_chart(ch["gantt"], width="stretch") if ch["gantt"] else st.caption("No steps to show.")
+        if ch["gantt"]:
+            st.altair_chart(ch["gantt"], width="stretch")
+        else:
+            st.caption("No steps to show.")
     left, right = st.columns(2)
     with left.container(key="card_r_people"):
         st.markdown("#### When each zone’s people are out")
-        st.altair_chart(ch["people"], width="stretch") if ch["people"] else st.caption("No rescue steps in this plan.")
+        if ch["people"]:
+            st.altair_chart(ch["people"], width="stretch")
+        else:
+            st.caption("No rescue steps in this plan.")
     with right.container(key="card_r_work"):
         st.markdown("#### Workload share")
-        st.altair_chart(ch["workload"], width="stretch") if ch["workload"] else st.caption("No steps to show.")
+        if ch["workload"]:
+            st.altair_chart(ch["workload"], width="stretch")
+        else:
+            st.caption("No steps to show.")
     with st.container(key="card_r_compare"):
         st.markdown("#### Our plan vs departments alone")
         if ch["compare"]:

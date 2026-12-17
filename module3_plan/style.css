@@ -17,7 +17,8 @@ html, body, .stApp { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothin
 .stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { font-size: 13px; font-weight: 500; color: #6b7280; }
 .stApp code, .mono, .mono * { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace !important; font-size: 13px; }
 .stApp code { color: #374151; background: #f3f4f6; border-radius: 6px; padding: 1px 6px; }
-#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] { display: none !important; }
+/* only the menu and the footer are hidden: the toolbar holds the arrow that reopens the sidebar */
+#MainMenu, [data-testid="stMainMenu"], footer { display: none !important; }
 [data-testid="stHeader"] { background: transparent; height: 2.5rem; }
 .block-container { max-width: 1100px; padding: 0 24px 4rem; margin: 0 auto; }
 /* 32px between top-level sections */
