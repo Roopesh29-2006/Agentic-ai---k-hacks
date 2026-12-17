@@ -1,12 +1,24 @@
 """score and run_baseline. The same scoring code is used for our plan and for the baseline."""
+import math
 from collections import defaultdict
 
 from shared.shapes import Fact, Plan, PlanStep, Scores, TravelTime
 from .common import DATA, POLICE_HEAR_OF_DARK_MINUTES, load_json
 from .city import travel_times
 
-# Which zones hold people who need rescuing, and the conditions that make a place unsafe.
-HOUSES = ["house_a", "house_b"]
+def houses(plan: Plan):
+    """Places with people to rescue: every zone a step works on to get people out, put a fire
+    out or move casualties, plus every zone in data/zones.json whose id starts with 'house'."""
+    from .common import zones
+    out = {z for z in zones() if z.startswith("house")}
+    hz = _area_hazards() or {}
+    out |= set(hz.get("people", {})) | set(hz.get("burning", {}))
+    for s in plan.steps:
+        for g in s.gives:
+            kind, _, place = g.partition(":")
+            if kind in ("people_out", "fire_out", "moved") and place:
+                out.add(place)
+    return sorted(out)
 
 
 def _fact(facts, name, default="unknown"):
@@ -19,23 +31,47 @@ def _first_end(plan, condition):
     return min(ends) if ends else None
 
 
+def _area_hazards():
+    """The hazard list module 1's safety judge reads from data/area.json, so both modules judge
+    safety the same way. None when the file has no hazard list (then the defaults below are used)."""
+    try:
+        return load_json(DATA / "area.json").get("hazards")
+    except Exception:
+        return None
+
+
 def hazards(plan: Plan, facts: list[Fact]):
-    """Each hazard: (what, which steps it applies to, minute it is cleared or None, who is exempt)."""
+    """Each hazard: (what, which steps it applies to, minute it is cleared or None).
+    Read from the shared hazard list in data/area.json when it is there."""
+    hz = _area_hazards() or {}
     out = []
-    # Houses count as live until a step confirms the power is dead (rule 1). A caller saying
-    # "power_line = off" is not enough on its own.
-    cleared = _first_end(plan, "power_confirmed:houses")
-    for h in HOUSES:
-        out.append((f"live power at {h}", lambda s, h=h: s.zone == h and s.department != "eb", cleared))
+    # Live power: a zone stays live until a step confirms the power is dead (rule 1). A caller
+    # saying "power_line = off" is not enough on its own.
+    live = hz.get("live", {})
+    until = live.get("until", "power_confirmed:houses")
+    allowed = set(live.get("allowed_units", []))
+    cleared = _first_end(plan, until)
+    for z in sorted(set(live.get("zones", [])) | set(houses(plan))):
+        if allowed:
+            applies = lambda s, z=z: s.zone == z and s.unit not in allowed
+        else:
+            applies = lambda s, z=z: s.zone == z and s.department != "eb"
+        out.append((f"live power at {z}", applies, cleared))
+    # Fire: nobody but the crew putting it out enters a burning house.
     if "fire" in str(_fact(facts, "incident_type", "")):
-        for h in HOUSES:
-            cleared = _first_end(plan, f"fire_out:{h}")
-            out.append((f"fire in {h}",
-                        lambda s, h=h: s.zone == h and f"fire_out:{h}" not in s.gives, cleared))
-    if _fact(facts, "water_depth") in ("ankle", "knee", "unknown"):
-        cleared = _first_end(plan, "passable:ambulance_route")
+        burning = dict(hz.get("burning", {}))
+        for h in houses(plan):
+            burning.setdefault(h, f"fire_out:{h}")
+        for z, cond in sorted(burning.items()):
+            out.append((f"fire in {z}",
+                        lambda s, z=z, c=cond: s.zone == z and c not in s.gives, _first_end(plan, cond)))
+    # Flood: ambulances only use the route once it is confirmed passable.
+    fl = hz.get("flooded", {})
+    deep = fl.get("deep", ["ankle", "knee", "unknown"])
+    if _fact(facts, fl.get("when_fact", "water_depth")) in deep:
+        cond = hz.get("ambulance_needs", fl.get("until", "passable:ambulance_route"))
         out.append(("flooded ambulance route",
-                    lambda s: any(g.startswith("moved:") for g in s.gives), cleared))
+                    lambda s: any(g.startswith("moved:") for g in s.gives), _first_end(plan, cond)))
     return out
 
 
@@ -55,12 +91,13 @@ def score(plan: Plan, facts: list[Fact]) -> Scores:
     last_person_out: minute the last house has its people out (None if some house never does).
     worst_wait: longest minutes any house's casualties wait until an ambulance moves them
     (None if some house's casualties are never moved)."""
-    out_at = {h: _first_end(plan, f"people_out:{h}") for h in HOUSES}
-    moved_at = {h: _first_end(plan, f"moved:{h}") for h in HOUSES}
+    H = houses(plan)
+    out_at = {h: _first_end(plan, f"people_out:{h}") for h in H}
+    moved_at = {h: _first_end(plan, f"moved:{h}") for h in H}
     return Scores(
         unsafe_entries=len(unsafe_steps(plan, facts)),
-        last_person_out=None if None in out_at.values() else max(out_at.values()),
-        worst_wait=None if None in moved_at.values() else max(moved_at.values()),
+        last_person_out=None if not H or None in out_at.values() else max(out_at.values()),
+        worst_wait=None if not H or None in moved_at.values() else max(moved_at.values()),
     )
 
 
@@ -105,7 +142,7 @@ def _baseline(facts, times, police_react=True):
                 continue
             leave = unit_free[unit]
             arrive = leave + travel if leave == 0 else leave       # second job: unit is already nearby
-            start = max([round(arrive)] + [gives_at[n] for n in own_needs])
+            start = max([math.ceil(arrive)] + [gives_at[n] for n in own_needs])   # never earlier than arrival
             end = start + o["minutes"]
             steps.append(PlanStep(option_id=o["option_id"], department=o["department"], unit=unit,
                                   zone=o["zone"], action=o["action"], start=start, end=end,
@@ -122,21 +159,24 @@ def _baseline(facts, times, police_react=True):
             break
 
     from .city import dark_windows
-    dark_tt = {}
     for o in reactive:
         j = next(g.split(":", 1)[1] for g in o["gives"] if g.startswith("manned:"))
-        dark_at = dark_windows(Plan(status="ok", steps=steps)).get(j, (None,))[0]
+        dark_at = dark_windows(Plan(status="ok", steps=steps)).get(j, [(None, None)])[0][0]
         if dark_at is None:
             problems.append(f"{o['option_id']}: police never go, nothing darkens {j}")
             continue
-        dark_tt = dark_tt or {(t.unit, t.zone): t.minutes for t in travel_times(closed, [j])}
         unit = o["units"][0]
-        travel = dark_tt.get((unit, o["zone"]))
+        key = (unit, o["zone"])
+        dark_m = {(t.unit, t.zone): t.minutes for t in travel_times(closed, [j])}.get(key)
+        norm_m = {(t.unit, t.zone): t.minutes for t in travel_times(closed, [])}.get(key)
+        travel = tt.get(key)
+        if None not in (travel, dark_m, norm_m):
+            travel += dark_m - norm_m                 # extra minutes the dark junction costs
         if travel is None:
             problems.append(f"{o['option_id']}: {unit} cannot reach {o['zone']}")
             continue
         leave = max(unit_free[unit], dark_at + POLICE_HEAR_OF_DARK_MINUTES)
-        start = round(leave + travel)
+        start = math.ceil(leave + travel)
         steps.append(PlanStep(option_id=o["option_id"], department=o["department"], unit=unit,
                               zone=o["zone"], action=o["action"], start=start, end=start + o["minutes"],
                               needs=o["needs"], gives=o["gives"], cuts=o["cuts"],
@@ -152,16 +192,21 @@ def _baseline(facts, times, police_react=True):
     windows = dark_windows(plan)
     if windows:
         dark_tt = {(t.unit, t.zone): t.minutes for t in travel_times(closed, list(windows))}
+        # Measure the extra delay inside SUMO (dark minus normal, same closures) and add it to the
+        # given time, so this also works when `times` did not come from our SUMO.
+        sumo_tt = {(t.unit, t.zone): t.minutes for t in travel_times(closed, [])}
+        dark_tt = {k: (tt[k] + v - sumo_tt[k]) if None not in (v, sumo_tt.get(k), tt.get(k)) else None
+                   for k, v in dark_tt.items()}
         for s in steps:
             if s.option_id in reacted:
                 continue                                  # already timed with the dark junction
             normal = tt.get((s.unit, s.zone))
-            if normal is None or s.start != round(normal):
+            if normal is None or s.start != math.ceil(normal):
                 continue                                  # not a first trip from base, or it waited anyway
             slow = dark_tt.get((s.unit, s.zone))
             if not normal or not slow or slow <= normal:
                 continue                                  # its route does not pass a dark junction
-            for j, (a, b) in windows.items():
+            for j, (a, b) in ((j, w) for j, spans in windows.items() for w in spans):
                 # Only the part of the trip that happens while the junction is dark is slowed.
                 overlap = max(0.0, min(normal, b if b is not None else normal) - a)
                 shift = round((slow - normal) * overlap / normal)
@@ -179,12 +224,13 @@ def _baseline(facts, times, police_react=True):
             for w in find_cascades([p]):
                 problems.append(f"{w.option_id}: {w.text}")
 
-    houses = {h: _first_end(Plan(status="ok", steps=steps), f"people_out:{h}") for h in HOUSES}
-    known = {h: m for h, m in houses.items() if m is not None}
+    done = Plan(status="ok", steps=steps)
+    houses_out = {h: _first_end(done, f"people_out:{h}") for h in houses(done)}
+    known = {h: m for h, m in houses_out.items() if m is not None}
     worst = max(known, key=known.get) if known else None
     problems.insert(0, "Baseline: no department waits for another; same units, roads and travel times.")
     return Plan(status="ok", steps=sorted(steps, key=lambda s: s.start), problems=problems,
-                last_person_out=None if None in houses.values() else max(houses.values()),
+                last_person_out=None if not houses_out or None in houses_out.values() else max(houses_out.values()),
                 worst_zone=worst, worst_wait=known.get(worst) if worst else None)
 
 

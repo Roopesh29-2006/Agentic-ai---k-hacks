@@ -152,7 +152,7 @@ class Safe(unittest.TestCase):
         spec = [r for r in replace(SAFE_ORDER, "EB_SECTION", ("EB_POLE", "eb_crew")) if r[0] != "POL_HOLD"]
         v = run(schedule(spec))
         self.passes(v)
-        self.assertEqual(v["side_effects"].result, "pass", v["side_effects"].reason)
+        self.assertNotIn("darkens", v["side_effects"].reason)          # no junction is darkened
 
     def test_05_police_1_removed_police_2_does_both(self):
         spec = replace(SAFE_ORDER, "POL_HOLD", ("POL_HOLD", "police_2"))

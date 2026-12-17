@@ -118,7 +118,7 @@ class AIAnswerChecked(unittest.TestCase):
     def test_schema_has_one_required_slot_per_group(self):
         sch = agents.schema(self.view("police"))["properties"]["picks"]
         self.assertEqual(sch["required"], ["POL_CLEAR", "POL_HOLD"])
-        self.assertEqual(sch["properties"]["POL_HOLD"]["properties"]["option_id"]["enum"], ["POL_HOLD"])
+        self.assertEqual(sch["properties"]["POL_HOLD"]["properties"]["option_id"]["enum"], ["POL_HOLD", "POL_POWER"])
 
     def test_two_picks_in_one_group_refused(self):
         bad = self.slots(*[{"option_id": o, "unit": u, "main_reason": "fastest", "reason": "r"} for o, u in

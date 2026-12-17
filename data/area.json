@@ -49,7 +49,14 @@
    "house_b": "people_out:house_b"
   },
   "ambulance_needs": "passable:ambulance_route",
-  "hospital": "hospital_1"
+  "hospital": "hospital_1",
+  "remote_hold_options": [
+   "POL_POWER"
+  ],
+  "far_hospital_options": [
+   "AMB_A_FAR",
+   "AMB_B_FAR"
+  ]
  },
  "localities": [
   "Kotturpuram"

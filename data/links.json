@@ -22,5 +22,17 @@
  {
   "from": "junction_1",
   "to": "ambulance_route"
+ },
+ {
+  "from": "section_1",
+  "to": "pole_1"
+ },
+ {
+  "from": "pole_1",
+  "to": "house_a"
+ },
+ {
+  "from": "pole_1",
+  "to": "house_b"
  }
 ]
