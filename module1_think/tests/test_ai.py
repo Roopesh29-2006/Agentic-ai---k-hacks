@@ -11,7 +11,8 @@ class AskJson(unittest.TestCase):
     def setUp(self):
         ai._cache.clear()
         ai._limit_until = 0.0
-        self.p = [mock.patch.object(ai, "_key", lambda: "test-key")]
+        self.p = [mock.patch.object(ai, "_key", lambda: "test-key"),
+                  mock.patch.object(ai, "_get_client", lambda: None)]
         for p in self.p:
             p.start()
 
