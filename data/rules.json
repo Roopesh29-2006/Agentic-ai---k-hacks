@@ -27,7 +27,8 @@
  {
   "id": 6,
   "hard": false,
-  "text": "Police clear the access route before heavy vehicles use it"
+  "text": "Police clear the access route before heavy vehicles use it",
+  "need": "clear:access_road"
  },
  {
   "id": 7,

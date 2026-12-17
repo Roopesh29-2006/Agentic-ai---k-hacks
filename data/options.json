@@ -70,6 +70,24 @@
   "group": "EB_CUT"
  },
  {
+  "option_id": "EB_POLE",
+  "department": "eb",
+  "action": "Pull the fuses at the pole that feeds only the two houses",
+  "units": [
+   "eb_crew"
+  ],
+  "zone": "section_1",
+  "minutes": 10,
+  "needs": [],
+  "gives": [
+   "power_off:houses"
+  ],
+  "cuts": [
+   "pole_1"
+  ],
+  "group": "EB_CUT"
+ },
+ {
   "option_id": "EB_TEST",
   "department": "eb",
   "action": "Second person tests that the line is dead",

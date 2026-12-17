@@ -6,3 +6,4 @@ sumolib
 osmnx
 streamlit
 langgraph
+google-genai
