@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import altair as alt  # noqa: E402
+import html  # noqa: E402
+
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
@@ -20,6 +21,54 @@ from module3_plan.api import run_pipeline  # noqa: E402
 from module3_plan.pipeline import PLAIN, Caller, compare_plans, load_json, load_result  # noqa: E402
 
 st.set_page_config(page_title="City emergency control room", layout="wide")
+ACCENT = "#5b4bdb"
+
+st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+html, body, .stApp, .stMarkdown, button, input, textarea, [data-testid="stWidgetLabel"] {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.block-container { padding-top: 2rem; padding-bottom: 4rem; max-width: 1200px; }
+h1 { font-weight: 700; letter-spacing: -0.02em; }
+h2, h3 { font-weight: 600; letter-spacing: -0.01em; margin-top: 1.4rem; }
+[data-testid="stCaptionContainer"] { color: #7a7a85; }
+
+/* sidebar */
+[data-testid="stSidebar"] { border-right: 1px solid rgba(128,128,128,.18); }
+[data-testid="stSidebar"] h2 { font-size: 1.05rem; text-transform: uppercase; letter-spacing: .06em; color: #7a7a85; }
+[data-testid="stSidebar"] h3 { font-size: 1rem; margin: 0 0 .4rem; padding-top: 0; }
+
+/* report box, forms, cards */
+[data-testid="stTextArea"] textarea { border-radius: 14px; font-size: 1rem; }
+[data-testid="stTextArea"] [data-baseweb="textarea"] { border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+[data-testid="stForm"] { border: 1px solid rgba(128,128,128,.2); border-radius: 14px; padding: 1rem 1rem .6rem;
+  box-shadow: 0 1px 6px rgba(0,0,0,.05); margin-bottom: .8rem; }
+[data-testid="stTabs"] { border: 1px solid rgba(128,128,128,.2); border-radius: 16px; padding: .4rem 1.2rem 1.2rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,.05); }
+[data-testid="stAlert"] > div { border-radius: 12px; }
+[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; border: 1px solid rgba(128,128,128,.15); }
+[data-testid="stExpander"] details { border-radius: 12px; }
+
+/* buttons */
+.stButton button, [data-testid="stFormSubmitButton"] button { border-radius: 999px; padding: .4rem 1.1rem;
+  font-weight: 500; border: 1px solid rgba(128,128,128,.3); transition: all .15s ease; }
+.stButton button:hover, [data-testid="stFormSubmitButton"] button:hover { border-color: ACCENT; color: ACCENT; }
+button[kind="primary"], [data-testid="stBaseButton-primary"] { background: ACCENT !important; border-color: ACCENT !important;
+  color: #fff !important; box-shadow: 0 2px 8px rgba(91,75,219,.25); }
+button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover { filter: brightness(1.08); color: #fff !important; }
+button:disabled, button[kind="primary"]:disabled { opacity: .45; box-shadow: none; }
+
+/* timeline step list */
+.steps { display: flex; flex-direction: column; gap: 6px; margin: .4rem 0 .8rem; }
+.step { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; padding: 10px 14px;
+  border: 1px solid rgba(128,128,128,.18); border-radius: 12px; }
+.step .when { font-variant-numeric: tabular-nums; font-weight: 600; font-size: .92rem; padding-top: 1px; }
+.step .when small { display: block; font-weight: 400; color: #7a7a85; font-size: .78rem; }
+.step .what { font-weight: 500; }
+.step .meta { color: #7a7a85; font-size: .85rem; margin-top: 2px; }
+.step .dept { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; margin-right: 10px; }
+.step .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.step code { font-size: .78rem; }
+</style>""".replace("ACCENT", ACCENT), unsafe_allow_html=True)
 
 AREA = load_json("area.json")
 ROADS = {r["id"]: r["name"] for r in load_json("roads.json")}
@@ -30,7 +79,7 @@ DEPT_COLOR = {"police": "#257de0", "eb": "#f47230", "fire_rescue": "#00b894", "f
 UNKNOWN = "Don't know"
 JUDGE_NAMES = {"safety": "Safety", "feasibility": "Can it be done", "fairness": "Fairness",
                "data_trust": "Trust in the facts", "side_effects": "Side effects"}
-MARK = {"pass": "✅ pass", "warn": "⚠️ warn", "block": "⛔ block"}
+MARK = {"pass": ":green-badge[✅ pass]", "warn": ":orange-badge[⚠️ warn]", "block": ":red-badge[⛔ block]"}
 
 ss = st.session_state
 ss.setdefault("facts", {})          # ONE list of facts, shared by the forms and the report box
@@ -90,7 +139,8 @@ def pick(label, options, current, key):
 
 def show_notices(notes):
     for n in notes:
-        st.warning(n, icon="⚠️")
+        badge = ":red-badge[FALLBACK]" if "failed" in n else ":orange-badge[SAMPLE]" if "sample" in n.lower() else ":orange-badge[NOTICE]"
+        st.warning(f"{badge} {n}", icon="⚠️")
 
 
 def unit_name(u):
@@ -125,7 +175,7 @@ with st.sidebar:
     st.caption("These work on their own. They fill the same list of facts as the report box.")
 
     with st.form("police"):
-        st.subheader("Police")
+        st.subheader(":material/local_police: Police")
         place = st.selectbox("Place", AREA["places"],
                              index=AREA["places"].index(fact_value("place")) if fact_value("place") in AREA["places"] else 0)
         cur_roads = fact_value("closed_roads") if isinstance(fact_value("closed_roads"), list) else []
@@ -139,7 +189,7 @@ with st.sidebar:
             update_supported()
 
     with st.form("eb"):
-        st.subheader("EB (power)")
+        st.subheader(":material/bolt: EB (power)")
         line = pick("Power line", ["live", "off"], fact_value("power_line"), "f_line")
         hosp = pick("Is a hospital on the same line?", ["yes", "no"], fact_value("hospital_on_line"), "f_hosp")
         backup = pick("Hospital backup power", ["confirmed", "failed"], fact_value("hospital_backup"), "f_backup")
@@ -149,7 +199,7 @@ with st.sidebar:
             set_fact("hospital_backup", backup, "EB form")
 
     with st.form("fire"):
-        st.subheader("Fire and Rescue")
+        st.subheader(":material/local_fire_department: Fire and Rescue")
         kind = st.selectbox("Incident type", AREA["incident_types"],
                             index=AREA["incident_types"].index(fact_value("incident_type"))
                             if fact_value("incident_type") in AREA["incident_types"] else 0)
@@ -164,7 +214,7 @@ with st.sidebar:
             update_supported()
 
     with st.form("flood"):
-        st.subheader("Flood")
+        st.subheader(":material/flood: Flood")
         depth = pick("Water depth", ["dry", "ankle", "knee"], fact_value("water_depth"), "f_depth")
         rising = pick("Water rising?", ["yes", "no"], fact_value("water_rising"), "f_rising")
         if st.form_submit_button("Save flood facts"):
@@ -194,7 +244,7 @@ with st.sidebar:
 st.title("City emergency control room")
 st.caption(f"{AREA['name']}. All times and units are invented.")
 if fake:
-    st.info("Some parts are not connected yet and give sample answers: "
+    st.info(":orange-badge[SAMPLE] Some parts are not connected yet and give sample answers: "
             + ", ".join(PLAIN.get(n, n) for n in fake) + ". Sample answers are not real results.", icon="ℹ️")
 show_notices(ss.ui_notices)
 
@@ -302,17 +352,16 @@ if r:
                          "what": s.action, "where": ZONES.get(s.zone, s.zone), "start": s.start, "end": s.end,
                          "waits for": ", ".join(s.needs) or "nothing"} for s in plan.steps]
                 df = pd.DataFrame(rows)
-                order = list(dict.fromkeys(df["unit"]))
-                chart = alt.Chart(df).mark_bar(cornerRadius=4, height=16).encode(
-                    x=alt.X("start:Q", title="Minutes after the report"), x2="end:Q",
-                    y=alt.Y("unit:N", sort=order, title=None),
-                    color=alt.Color("department:N", scale=alt.Scale(domain=list(DEPTS.values()),
-                                                                     range=list(DEPT_COLOR.values())),
-                                    legend=alt.Legend(orient="top", title=None)),
-                    tooltip=["step", "what", "where", "start", "end", "waits for"])
-                labels = alt.Chart(df).mark_text(align="left", dx=4, fontSize=11, color="#191919").encode(
-                    x="end:Q", y=alt.Y("unit:N", sort=order), text="step:N")
-                st.altair_chart((chart + labels).properties(height=40 * len(order) + 40), width="stretch")
+                e = html.escape
+                items = "".join(
+                    f'<div class="step"><div class="when">min {s.start}–{s.end}<small>{s.end - s.start} min</small></div>'
+                    f'<div><div class="what">{e(s.action)}</div>'
+                    f'<div class="meta"><span class="dept"><span class="dot" style="background:{DEPT_COLOR[s.department]}">'
+                    f'</span>{e(DEPTS[s.department])}</span>{e(unit_name(s.unit))} · {e(ZONES.get(s.zone, s.zone))} · '
+                    f'<code>{e(s.option_id)}</code></div>'
+                    f'<div class="meta">Waits for: {e(", ".join(s.needs) or "nothing")}</div></div></div>'
+                    for s in plan.steps)
+                st.markdown(f'<div class="steps">{items}</div>', unsafe_allow_html=True)
                 with st.expander("Table view"):
                     st.dataframe(df, hide_index=True, width="stretch")
                 if r["arrivals"]:
@@ -328,7 +377,7 @@ if r:
             if not r["warnings"]:
                 st.caption("No knock-on effects found.")
             for w in r["warnings"]:
-                st.warning(f"**{w.option_id}**: {w.text}\n\nChain: {' → '.join(w.chain)}"
+                st.warning(f":orange-badge[Warning] **{w.option_id}**: {w.text}\n\nChain: {' → '.join(w.chain)}"
                            + (f"\n\nFix: wait for '{w.fix_need}'" if w.fix_need else "")
                            + ("\n\n(No data about part of this chain.)" if w.no_data else ""), icon="⚡")
 
