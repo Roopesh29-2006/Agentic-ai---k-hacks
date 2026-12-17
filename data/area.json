@@ -1,16 +1,13 @@
 {
- "name": "River Road demo area",
+ "name": "River View Road demo area",
  "places": [
-  "River Road"
+  "River View Road"
  ],
  "incident_types": [
   "fire with flooding",
   "fire"
  ],
- "refuse_text": "This demo covers fires in the River Road area only.",
- "other_places": [
-  "River View Road"
- ],
+ "refuse_text": "This demo covers fires on River View Road, Kotturpuram only.",
  "hazards": {
   "note": "Read by Module 1's safety judge. Zones from data/zones.json.",
   "live": {
@@ -53,5 +50,8 @@
   },
   "ambulance_needs": "passable:ambulance_route",
   "hospital": "hospital_1"
- }
+ },
+ "localities": [
+  "Kotturpuram"
+ ]
 }

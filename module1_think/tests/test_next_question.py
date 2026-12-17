@@ -8,7 +8,7 @@ def fact(name, value, source="caller"):
     return Fact(name=name, value=value, source=source)
 
 
-ALL_KNOWN = [fact("place", "River Road"), fact("incident_type", "fire"), fact("people_inside", "yes"), fact("power_line", "live"),
+ALL_KNOWN = [fact("place", "River View Road"), fact("incident_type", "fire"), fact("people_inside", "yes"), fact("power_line", "live"),
              fact("water_depth", "knee"), fact("hospital_on_line", "yes"),
              fact("hospital_backup", "confirmed"), fact("closed_roads", []), fact("injured", 7)]
 
@@ -52,15 +52,15 @@ class Order(unittest.TestCase):
 
 class IncidentType(unittest.TestCase):
     def test_asked_right_after_place(self):
-        self.assertEqual(next_question([fact("place", "River Road")]).fact, "incident_type")
+        self.assertEqual(next_question([fact("place", "River View Road")]).fact, "incident_type")
 
     def test_tap_answers_from_area_plus_other(self):
-        q = next_question([fact("place", "River Road")])
+        q = next_question([fact("place", "River View Road")])
         self.assertEqual(q.answers, {"Fire with flooding": "fire with flooding", "Fire": "fire",
                                      "Something else": "other", "Don't know": "unknown"})
 
     def test_other_asks_nothing_more(self):
-        self.assertIsNone(next_question([fact("place", "River Road"), fact("incident_type", "other", "question")]))
+        self.assertIsNone(next_question([fact("place", "River View Road"), fact("incident_type", "other", "question")]))
 
     def test_other_still_asks_place_if_missing(self):
         self.assertEqual(next_question([fact("incident_type", "other")]).fact, "place")

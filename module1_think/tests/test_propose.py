@@ -40,8 +40,9 @@ class Fallback(unittest.TestCase):
 
     def test_reason_mentions_incident(self):
         with no_key():
+            place = next(f.value for f in F if f.name == "place")       # from the shared sample facts
             for p in propose(F, T, [], [], []):
-                self.assertIn("River Road", p.reason)
+                self.assertIn(place, p.reason)
 
 
 class RuleB_WarningByChain(unittest.TestCase):

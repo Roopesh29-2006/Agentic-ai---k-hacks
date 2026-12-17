@@ -259,13 +259,19 @@ def place_match(value: str):
     for p in AREA["places"]:
         if _norm(p) in v:
             return "in", p
-    if any(_norm(p) in v for p in AREA.get("other_places", [])):
-        return "different", None                         # a real, different place with a similar name
     typed = v.split()
+
+    def seen(k):
+        return any(SequenceMatcher(None, k, t).ratio() >= 0.75 for t in typed)
     for p in AREA["places"]:
         key = [t for t in _norm(p).split() if t not in GENERIC_PLACE_WORDS]
-        if key and all(any(SequenceMatcher(None, k, t).ratio() >= 0.75 for t in typed) for k in key):
-            return "close", p                            # spelling mistake or a missing word
+        hits = [seen(k) for k in key]
+        if key and all(hits):
+            return "close", p                            # spelling mistake
+        if len(key) >= 2 and hits[0] and hits.count(False) == 1:
+            return "close", p                            # one word missing ("River Road"); the main word must be there
+    if any(_norm(loc) in v for loc in AREA.get("localities", [])):
+        return "close", AREA["places"][0]                # only the area named: ask which street
     return "different", None
 
 
