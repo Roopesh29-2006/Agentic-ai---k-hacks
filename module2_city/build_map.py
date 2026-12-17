@@ -8,6 +8,7 @@
 5. Check that every unit still reaches every zone with road_1 to road_8 closed.
 After this, nothing needs the internet.
 """
+import json
 import subprocess
 import sys
 import urllib.parse
@@ -65,6 +66,26 @@ def pin(net, spot, what):
     return min(near, key=lambda t: t[0])[1].getID()
 
 
+def write_map_roads(net=None):
+    """data/map_roads.json: every road piece as a lon/lat line, so the screen can draw the map and
+    the routes in data/last_run.json (which list these edge ids). Also where zones and bases are."""
+    net = net or sumolib.net.readNet(str(NET_FILE))
+    road_of = {e: r["id"] for r in load_json(DATA / "roads.json") for e in r["edges"]}
+    edges = []
+    for e in net.getEdges():
+        path = [[round(c, 6) for c in net.convertXY2LonLat(x, y)] for x, y in e.getShape()]
+        edges.append({"id": e.getID(), "name": e.getName(), "road": road_of.get(e.getID()),
+                      "lanes": e.getLaneNumber(), "path": path})
+    zones = [{"id": z["id"], "name": z["name"], "lon": z["lon"], "lat": z["lat"]}
+             for z in load_json(DATA / "zones.json")]
+    bases = [{"unit": u, "name": b["name"], "lon": b["lon"], "lat": b["lat"]}
+             for u, b in load_json(BASES_FILE).items() if not b.get("remote")]
+    out = {"about": "Road shapes from OpenStreetMap via SUMO. 'road' is the id in data/roads.json, if any.",
+           "edges": edges, "zones": zones, "bases": bases}
+    (DATA / "map_roads.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    print("map_roads.json:", len(edges), "road pieces")
+
+
 def traffic():
     subprocess.run([sys.executable, sumo.SUMO_HOME + "/tools/randomTrips.py", "-n", NET_FILE.name,
                     "-o", "background.trips.xml", "-r", TRAFFIC_FILE.name,
@@ -112,6 +133,7 @@ def main():
     save_json(DATA / "roads.json", roads)
 
     traffic()
+    write_map_roads(net)
 
     blocked = {e for r in roads if r["id"] in FLOODED for e in r["edges"]}
     bad = []

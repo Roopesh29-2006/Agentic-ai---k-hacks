@@ -49,17 +49,21 @@ def main():
 
     times = travel_times(CLOSED, [])
     ours = simple_plan(_load("proposals", Proposal), times)
+    from module2_city.scoring import _baseline, unsafe_steps
     base = run_baseline(FACTS, times)
-    so, sb = score(ours, FACTS), score(base, FACTS)
+    old = _baseline(FACTS, times, police_react=False)
+    so, sb, sold = score(ours, FACTS), score(base, FACTS), score(old, FACTS)
     print("\n3) Coordinated plan vs departments acting alone (same units, roads, travel times)")
-    print(f"   {'':22}{'coordinated':>12}{'baseline':>10}")
+    print(f"   {'':22}{'coordinated':>12}{'alone':>8}{'alone, police know early':>26}")
     for k in ("unsafe_entries", "last_person_out", "worst_wait"):
-        print(f"   {k:22}{str(getattr(so, k)):>12}{str(getattr(sb, k)):>10}")
-    from module2_city.scoring import unsafe_steps
-    print("   baseline unsafe steps:", unsafe_steps(base, FACTS))
-    print("   baseline notes:", base.problems)
-    print("   baseline steps:", [(s.option_id, s.start, s.end) for s in base.steps])
-    print("   coordinated steps:", [(s.option_id, s.start, s.end) for s in ours.steps])
+        print(f"   {k:22}{str(getattr(so, k)):>12}{str(getattr(sb, k)):>8}{str(getattr(sold, k)):>26}")
+    for label, p in (("alone", base), ("alone, police know early", old)):
+        print(f"\n   [{label}]")
+        print("   unsafe steps:", unsafe_steps(p, FACTS))
+        print("   steps:", [(s.option_id, s.start, s.end) for s in sorted(p.steps, key=lambda s: s.start)])
+        for n in p.problems:
+            print("   -", n)
+    print("\n   coordinated steps:", [(s.option_id, s.start, s.end) for s in ours.steps])
 
     print("\n4) Confirm run of the coordinated plan in SUMO (planned vs simulated travel minutes)")
     for a in confirm_run(ours, CLOSED):

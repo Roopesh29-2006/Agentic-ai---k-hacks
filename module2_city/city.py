@@ -3,9 +3,10 @@ import json
 import subprocess
 import sys
 from collections import defaultdict
+from datetime import datetime
 
 from shared.shapes import Arrival, Plan, TravelTime
-from .common import DATA, ROOT, bases, load_json, roads, route_roads, zones
+from .common import DATA, ROOT, bases, load_json, roads, route_roads, save_json, zones
 from .cascades import _graph, _paths
 
 NOTES: list[str] = []          # what went wrong in the last SUMO call, shown, never hidden
@@ -18,11 +19,27 @@ def _sumo(job):
                        capture_output=True, text=True, cwd=ROOT, timeout=900)
     if p.returncode != 0:
         raise RuntimeError("SUMO run failed:\n" + p.stderr[-3000:])
-    answer = json.loads(p.stdout)
+    # Take only the last line: traci may print things like "Retrying in 1 seconds" before our answer.
+    lines = p.stdout.strip().splitlines()
+    if not lines:
+        raise RuntimeError("SUMO run gave no answer:\n" + p.stderr[-3000:])
+    answer = json.loads(lines[-1])
     NOTES[:] = answer["notes"]
     for n in answer["notes"]:
         print("module2 note:", n, file=sys.stderr)
     return answer["trips"]
+
+
+def save_last_run(kind, run):
+    """Keep the latest SUMO run of each kind in data/last_run.json, so the screen can draw it.
+    Routes are SUMO edge ids; their shapes are in data/map_roads.json."""
+    path = DATA / "last_run.json"
+    try:
+        old = load_json(path)
+    except Exception:
+        old = {}
+    old[kind] = {"time": datetime.now().isoformat(timespec="seconds"), **run, "notes": list(NOTES)}
+    save_json(path, old)
 
 
 def closed_edges(closed_roads):
@@ -70,6 +87,10 @@ def travel_times(closed_roads: list[str], dark_junctions: list[str]) -> list[Tra
             else:
                 r = res[f"{u}>{z}"]
                 out.append(TravelTime(unit=u, zone=z, minutes=r["minutes"], route=route_roads(r["edges"])))
+    save_last_run("travel_times", {
+        "closed_roads": list(closed_roads), "dark_junctions": list(dark_junctions),
+        "trips": [{"unit": t.unit, "zone": t.zone, "minutes": t.minutes, "roads": t.route,
+                   "edges": res.get(f"{t.unit}>{t.zone}", {}).get("edges", [])} for t in out]})
     _cache[key] = out
     return [t.model_copy() for t in out]
 
@@ -132,4 +153,12 @@ def confirm_run(plan: Plan, closed_roads: list[str]) -> list[Arrival]:
                            simulated=r["minutes"] if r else None))
         if p is None:
             NOTES.append(f"{s.option_id}: no planned travel time for {s.unit} to {s.zone} (shown as -1)")
+    save_last_run("confirm_run", {
+        "closed_roads": list(closed_roads),
+        "dark_windows": {j: {"start": a, "end": b} for j, (a, b) in windows.items()},
+        "trips": [{"option_id": s.option_id, "unit": s.unit, "zone": s.zone, "start": s.start,
+                   "planned": a.planned, "simulated": a.simulated,
+                   "depart_min": round(res[tid]["depart"] / 60, 1) if tid in res and res[tid]["depart"] is not None else None,
+                   "edges": res.get(tid, {}).get("edges", [])}
+                  for (tid, s), a in zip(meta, out)]})
     return out

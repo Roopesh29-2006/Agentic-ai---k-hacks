@@ -19,6 +19,12 @@ BASES_FILE = HERE / "bases.json"
 # It is lifted again while police direct the traffic there (a step that gives "manned:<junction>").
 DARK_JUNCTION_SPEED = 1.5          # metres per second, about walking pace
 
+# OUR ASSUMPTION for the baseline (departments acting alone): nobody tells the police about a power
+# cut in advance. They only head to a junction after its signals have gone dark and someone has
+# reported it, which takes this many minutes. Our coordinated plan does not use it, because there
+# the police are sent before the cut.
+POLICE_HEAR_OF_DARK_MINUTES = 5
+
 # Story timing used by the simulator.
 WARMUP_SECONDS = 300               # background traffic runs this long before any unit leaves
 GIVE_UP_SECONDS = 3600             # a unit still driving after this never arrived

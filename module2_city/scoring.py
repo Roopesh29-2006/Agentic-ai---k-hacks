@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from shared.shapes import Fact, Plan, PlanStep, Scores, TravelTime
-from .common import DATA, load_json
+from .common import DATA, POLICE_HEAR_OF_DARK_MINUTES, load_json
 from .city import travel_times
 
 # Which zones hold people who need rescuing, and the conditions that make a place unsafe.
@@ -22,10 +22,11 @@ def _first_end(plan, condition):
 def hazards(plan: Plan, facts: list[Fact]):
     """Each hazard: (what, which steps it applies to, minute it is cleared or None, who is exempt)."""
     out = []
-    if _fact(facts, "power_line") != "off":                       # live, or unknown = treat as live
-        cleared = _first_end(plan, "power_confirmed:houses")
-        for h in HOUSES:
-            out.append((f"live power at {h}", lambda s, h=h: s.zone == h and s.department != "eb", cleared))
+    # Houses count as live until a step confirms the power is dead (rule 1). A caller saying
+    # "power_line = off" is not enough on its own.
+    cleared = _first_end(plan, "power_confirmed:houses")
+    for h in HOUSES:
+        out.append((f"live power at {h}", lambda s, h=h: s.zone == h and s.department != "eb", cleared))
     if "fire" in str(_fact(facts, "incident_type", "")):
         for h in HOUSES:
             cleared = _first_end(plan, f"fire_out:{h}")
@@ -66,8 +67,14 @@ def score(plan: Plan, facts: list[Fact]) -> Scores:
 def run_baseline(facts: list[Fact], times: list[TravelTime]) -> Plan:
     """The same incident with no coordination. Each department takes the first option of each of
     its groups in data/options.json, uses the same units and travel times, and waits only for its
-    own department's work, never for another department. If a cut darkens a junction before police
-    hold it, trips that are on the road then take the dark-junction travel time."""
+    own department's work, never for another department. Police only go to hold a junction after
+    its signals go dark and that is reported (POLICE_HEAR_OF_DARK_MINUTES). Trips on the road
+    while a junction is dark and unmanned take the dark-junction travel time."""
+    return _baseline(facts, times, police_react=True)
+
+
+def _baseline(facts, times, police_react=True):
+    """police_react=False is the old version, where police hold the junction from the start."""
     options = load_json(DATA / "options.json")
     first = {}
     for o in options:
@@ -79,7 +86,9 @@ def run_baseline(facts: list[Fact], times: list[TravelTime]) -> Plan:
 
     steps, gives_at, unit_free, problems = [], {}, defaultdict(int), []
     todo = list(first.values())
-    dark = {}                                       # junction -> (start, end or None)
+    # Steps that hold a junction wait for that junction to go dark (only when police_react).
+    reactive = [o for o in todo if police_react and any(g.startswith("manned:") for g in o["gives"])]
+    todo = [o for o in todo if o not in reactive]
     while todo:
         progressed = False
         for o in list(todo):
@@ -112,13 +121,40 @@ def run_baseline(facts: list[Fact], times: list[TravelTime]) -> Plan:
             problems += [f"{o['option_id']}: never starts, its own department never gives {o['needs']}" for o in todo]
             break
 
-    # Dark junction effect: redo arrival times of trips that overlap a dark, unmanned junction.
     from .city import dark_windows
+    dark_tt = {}
+    for o in reactive:
+        j = next(g.split(":", 1)[1] for g in o["gives"] if g.startswith("manned:"))
+        dark_at = dark_windows(Plan(status="ok", steps=steps)).get(j, (None,))[0]
+        if dark_at is None:
+            problems.append(f"{o['option_id']}: police never go, nothing darkens {j}")
+            continue
+        dark_tt = dark_tt or {(t.unit, t.zone): t.minutes for t in travel_times(closed, [j])}
+        unit = o["units"][0]
+        travel = dark_tt.get((unit, o["zone"]))
+        if travel is None:
+            problems.append(f"{o['option_id']}: {unit} cannot reach {o['zone']}")
+            continue
+        leave = max(unit_free[unit], dark_at + POLICE_HEAR_OF_DARK_MINUTES)
+        start = round(leave + travel)
+        steps.append(PlanStep(option_id=o["option_id"], department=o["department"], unit=unit,
+                              zone=o["zone"], action=o["action"], start=start, end=start + o["minutes"],
+                              needs=o["needs"], gives=o["gives"], cuts=o["cuts"],
+                              reason=f"Baseline: police hear of the dark {j} at minute "
+                                     f"{dark_at + POLICE_HEAR_OF_DARK_MINUTES} and drive there."))
+        unit_free[unit] = start + o["minutes"]
+        problems.append(f"{o['option_id']}: police only learn of the dark {j} "
+                        f"{POLICE_HEAR_OF_DARK_MINUTES} min after it goes dark")
+    reacted = {o["option_id"] for o in reactive}
+
+    # Dark junction effect: redo arrival times of trips that overlap a dark, unmanned junction.
     plan = Plan(status="ok", steps=steps)
     windows = dark_windows(plan)
     if windows:
         dark_tt = {(t.unit, t.zone): t.minutes for t in travel_times(closed, list(windows))}
         for s in steps:
+            if s.option_id in reacted:
+                continue                                  # already timed with the dark junction
             normal = tt.get((s.unit, s.zone))
             if normal is None or s.start != round(normal):
                 continue                                  # not a first trip from base, or it waited anyway
