@@ -18,6 +18,8 @@ from shared.shapes import Change, Fact, LogRow  # noqa: E402
 from module3_plan import log as dlog  # noqa: E402
 from module3_plan import report as rpt  # noqa: E402
 from module3_plan.api import run_pipeline  # noqa: E402
+from module1_think import ai as _ai  # noqa: E402  (local test copy: always ask the AI, never replay saved answers)
+_ai.FRESH = True
 from module3_plan.pipeline import PLAIN, Caller, compare_plans, load_json, load_result  # noqa: E402
 
 st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide",
@@ -588,7 +590,16 @@ if r:
 
     if plan.status == "ok" and plan.steps and r["status"] != "refused":
         railway(plan)
-    elif r["status"] == "hold":
+    if r["status"] != "refused":
+        from module2_city import screen as city_screen
+        deck = city_screen.city_map(r.get("closed_roads"), r.get("dark_junctions"), plan)
+        if deck:
+            with st.container(key="card_map"):
+                st.markdown("#### :material/map: City map")
+                st.pydeck_chart(deck, height=460)
+                st.caption("Red: closed roads. Coloured lines: the road each unit drives, from the SUMO run. "
+                           "Heat: where people live.")
+    if r["status"] == "hold":
         with st.container(key="card_hold"):
             st.markdown("#### :material/pan_tool: Hold orders")
             st.dataframe(pd.DataFrame([{"unit": h["name"], "wait at": h["waiting_point"]} for h in r["hold"]]),

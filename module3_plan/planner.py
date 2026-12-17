@@ -10,7 +10,16 @@ import math
 from ortools.sat.python import cp_model
 from shared.shapes import Change, Plan, PlanStep, Proposal, TravelTime
 
-MOVE = 2                 # minutes for a unit to move between zones
+MOVE = 2                 # minutes between zones, only if the city has no drive time for that pair
+
+
+def _move_times():
+    """Zone-to-zone drive times from the same SUMO run as the travel times ({} if not available)."""
+    try:
+        from module2_city.api import last_move_times
+        return last_move_times()
+    except Exception:
+        return {}
 TIME_LIMIT = 10.0        # seconds the optimiser may think
 PEOPLE_OUT = "people_out:"
 
@@ -130,7 +139,9 @@ def make_plan(proposals: list[Proposal], times: list[TravelTime], changes: list[
         return Plan(status="no_safe_plan", problems=["There are no steps to plan"])
 
     travel = {p.option_id: int(math.ceil(tt[(p.unit, p.zone)].minutes)) for p in jobs}
-    horizon = sum(p.minutes for p in jobs) + max(travel.values()) + MOVE * len(jobs) + 1
+    moves = _move_times()
+    longest_move = max([MOVE] + [int(math.ceil(t)) for t in moves.values() if t is not None])
+    horizon = sum(p.minutes for p in jobs) + max(travel.values()) + longest_move * len(jobs) + 1
 
     m = cp_model.CpModel()
     start = {p.option_id: m.NewIntVar(travel[p.option_id], horizon, f"s_{p.option_id}") for p in jobs}
@@ -160,13 +171,18 @@ def make_plan(proposals: list[Proposal], times: list[TravelTime], changes: list[
     by_unit = {}
     for p in jobs:
         by_unit.setdefault(p.unit, []).append(p)
+    def gap(x, y):                  # real drive time from x's zone to y's zone
+        if x.zone == y.zone:
+            return 0
+        t = moves.get((x.zone, y.zone), MOVE) if moves else MOVE
+        return horizon if t is None else int(math.ceil(t))     # no road: never this order
+
     for unit_jobs in by_unit.values():
         for i, a in enumerate(unit_jobs):
             for b in unit_jobs[i + 1:]:
-                gap = MOVE if a.zone != b.zone else 0
                 a_first = m.NewBoolVar(f"order_{a.option_id}_{b.option_id}")
-                m.Add(start[b.option_id] >= end[a.option_id] + gap).OnlyEnforceIf(a_first)
-                m.Add(start[a.option_id] >= end[b.option_id] + gap).OnlyEnforceIf(a_first.Not())
+                m.Add(start[b.option_id] >= end[a.option_id] + gap(a, b)).OnlyEnforceIf(a_first)
+                m.Add(start[a.option_id] >= end[b.option_id] + gap(b, a)).OnlyEnforceIf(a_first.Not())
 
     # Goal
     rescue = [p for p in jobs if any(g.startswith(PEOPLE_OUT) for g in p.gives)]

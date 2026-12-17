@@ -65,5 +65,12 @@
   "lat": 13.019,
   "lon": 80.2615,
   "edge": "28275164#3"
+ },
+ "works_1": {
+  "name": "Corporation works depot, RA Puram",
+  "street": "Durgabai Deshmukh Road",
+  "lat": 13.019,
+  "lon": 80.2615,
+  "edge": "28275164#3"
  }
 }

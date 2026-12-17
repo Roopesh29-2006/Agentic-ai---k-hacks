@@ -78,7 +78,17 @@ def move_gap(a, b, arr):
     if any(g.startswith("moved:") for g in a.gives):
         back = arr.get((b.option_id, b.unit))
         return back.planned if back else MOVE_MINUTES
-    return 0 if a.zone == b.zone else MOVE_MINUTES
+    if a.zone == b.zone:
+        return 0
+    try:                                     # the same zone-to-zone drive time the planner used (SUMO)
+        import math
+        from module2_city.api import last_move_times
+        t = last_move_times().get((a.zone, b.zone))
+        if t is not None:
+            return int(math.ceil(t))
+    except Exception:
+        pass
+    return MOVE_MINUTES
 
 
 def downstream(cuts):
@@ -131,7 +141,10 @@ def safety(plan: Plan, facts, changes):
         found.setdefault((oid, kind), (oid, text))     # first minute only, per step and hazard
     incident = str(fact(facts, "incident_type")).lower()
     fire_on = "fire" in incident
-    rescue_on = fire_on or incident == "flood rescue"            # people are inside a house to be brought out
+    rescue_on = fire_on or incident == "flood rescue" or bool(HZ.get("danger_always"))   # people to bring out
+    danger_on = fire_on or bool(HZ.get("danger_always"))      # e.g. a collapsed house not yet shored
+    danger_word = "still burning" if fire_on else HZ.get("danger_word", "not yet safe")
+    exempt = set(HZ.get("danger_exempt_units", []))
     flood_on = fact(facts, HZ["flooded"]["when_fact"]) in HZ["flooded"]["deep"]
     confirmed = confirmed_from(steps)
     end = max((s.end for s in steps), default=0)
@@ -145,10 +158,10 @@ def safety(plan: Plan, facts, changes):
             if z in HZ["live"]["zones"] and minute < confirmed and s.unit not in HZ["live"]["allowed_units"]:
                 add(s.option_id, "live", f"Minute {minute}: {s.unit} ({s.option_id}) is in {z} while the power "
                                               f"is not confirmed dead by a second person.")
-            if fire_on and z in HZ["burning"] and minute < true_from(steps, HZ["burning"][z]) \
-                    and HZ["burning"][z] not in s.gives:
+            if danger_on and z in HZ["burning"] and minute < true_from(steps, HZ["burning"][z]) \
+                    and HZ["burning"][z] not in s.gives and s.unit not in exempt:
                 add(s.option_id, "burning", f"Minute {minute}: {s.unit} ({s.option_id}) is in {z} while it is "
-                                            f"still burning.")
+                                            f"{danger_word}.")
             if flood_on and z in HZ["flooded"]["zones"] and minute < true_from(steps, HZ["flooded"]["until"]):
                 msg = f"Minute {minute}: {s.unit} ({s.option_id}) works in knee-deep (or unknown) water in {z}."
                 if s.unit in HZ["flooded"]["warn_units"]:

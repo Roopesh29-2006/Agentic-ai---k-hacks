@@ -32,7 +32,7 @@ class Options(unittest.TestCase):
         self.assertTrue(all(o.get("incidents") and o.get("sop") for o in OPTS))
         self.assertEqual(by["FIRE_A"]["incidents"], ["fire"])
         self.assertEqual(by["RES_B"]["incidents"], ["fire"])
-        self.assertEqual(by["EB_POLE"]["incidents"], ["fire", "flood rescue"])
+        self.assertEqual(by["EB_POLE"]["incidents"][:2], ["fire", "flood rescue"])   # later types may add more
         self.assertIn("hospital power failure", by["FLD_PUMP"]["incidents"])
         self.assertEqual(by["BOAT_A"]["sop"], "Fire III-ii, III-iii")
         self.assertEqual(by["POL_HOLD"]["sop"], "our rule")

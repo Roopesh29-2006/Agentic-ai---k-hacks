@@ -58,5 +58,11 @@
   "department": "flood",
   "name": "Diesel pump crew",
   "waiting_point": "Flood depot, Canal Road"
+ },
+ {
+  "id": "works_1",
+  "department": "flood",
+  "name": "Corporation works crew (debris, shoring)",
+  "waiting_point": "Corporation depot, RA Puram"
  }
 ]

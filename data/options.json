@@ -17,7 +17,10 @@
   "group": "POL_HOLD",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide",
+   "road accident"
   ],
   "sop": "our rule"
  },
@@ -39,7 +42,10 @@
   "group": "POL_HOLD",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide",
+   "road accident"
   ],
   "sop": "our rule"
  },
@@ -61,7 +67,8 @@
   "group": "POL_CLEAR",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake"
   ],
   "sop": "our rule"
  },
@@ -84,7 +91,11 @@
   "group": "EB_CUT",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide",
+   "road accident",
+   "gas leak"
   ],
   "sop": "our rule"
  },
@@ -107,7 +118,11 @@
   "group": "EB_CUT",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide",
+   "road accident",
+   "gas leak"
   ],
   "sop": "our rule"
  },
@@ -130,7 +145,10 @@
   "group": "EB_CUT",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide",
+   "gas leak"
   ],
   "sop": "our rule"
  },
@@ -153,7 +171,11 @@
   "group": "EB_TEST",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide",
+   "road accident",
+   "gas leak"
   ],
   "sop": "our rule"
  },
@@ -377,7 +399,9 @@
   "incidents": [
    "fire",
    "flood rescue",
-   "hospital power failure"
+   "hospital power failure",
+   "earthquake",
+   "landslide"
   ],
   "sop": "our rule"
  },
@@ -402,7 +426,9 @@
   "group": "AMB_A",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide"
   ],
   "sop": "our rule"
  },
@@ -427,7 +453,9 @@
   "group": "AMB_A",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide"
   ],
   "sop": "our rule"
  },
@@ -452,7 +480,9 @@
   "group": "AMB_B",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide"
   ],
   "sop": "our rule"
  },
@@ -477,8 +507,459 @@
   "group": "AMB_B",
   "incidents": [
    "fire",
-   "flood rescue"
+   "flood rescue",
+   "earthquake",
+   "landslide"
   ],
   "sop": "our rule"
+ },
+ {
+  "option_id": "EQ_SHORE_A",
+  "department": "flood",
+  "action": "Shore up the damaged walls of house A so rescuers can enter",
+  "units": [
+   "works_1"
+  ],
+  "zone": "house_a",
+  "minutes": 12,
+  "needs": [
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "shored:house_a"
+  ],
+  "cuts": [],
+  "group": "EQ_SHORE_A",
+  "sop": "PWD (Building) IV-ii: shoring of unsafe buildings",
+  "incidents": [
+   "earthquake"
+  ]
+ },
+ {
+  "option_id": "EQ_SHORE_B",
+  "department": "flood",
+  "action": "Shore up the damaged walls of house B so rescuers can enter",
+  "units": [
+   "works_1"
+  ],
+  "zone": "house_b",
+  "minutes": 10,
+  "needs": [
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "shored:house_b"
+  ],
+  "cuts": [],
+  "group": "EQ_SHORE_B",
+  "sop": "PWD (Building) IV-ii: shoring of unsafe buildings",
+  "incidents": [
+   "earthquake"
+  ]
+ },
+ {
+  "option_id": "EQ_RES_A",
+  "department": "fire_rescue",
+  "action": "Search the rubble of house A and bring trapped people out",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_a",
+  "minutes": 15,
+  "needs": [
+   "shored:house_a",
+   "power_confirmed:houses",
+   "clear:access_road"
+  ],
+  "gives": [
+   "people_out:house_a"
+  ],
+  "cuts": [],
+  "group": "EQ_RES_A",
+  "sop": "Fire III-ii / CSSR: search and rescue of trapped persons",
+  "incidents": [
+   "earthquake"
+  ]
+ },
+ {
+  "option_id": "EQ_RES_B",
+  "department": "fire_rescue",
+  "action": "Search the rubble of house B and bring trapped people out",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_b",
+  "minutes": 12,
+  "needs": [
+   "shored:house_b",
+   "power_confirmed:houses",
+   "clear:access_road"
+  ],
+  "gives": [
+   "people_out:house_b"
+  ],
+  "cuts": [],
+  "group": "EQ_RES_B",
+  "sop": "Fire III-ii / CSSR: search and rescue of trapped persons",
+  "incidents": [
+   "earthquake"
+  ]
+ },
+ {
+  "option_id": "EQ_DEBRIS",
+  "department": "flood",
+  "action": "Clear fallen rubble off the access road",
+  "units": [
+   "works_1"
+  ],
+  "zone": "access_road",
+  "minutes": 10,
+  "needs": [],
+  "gives": [
+   "passable:ambulance_route"
+  ],
+  "cuts": [],
+  "group": "EQ_ROUTE",
+  "sop": "PWD (Roads) IV-i: emergency access where links are damaged",
+  "incidents": [
+   "earthquake"
+  ]
+ },
+ {
+  "option_id": "LS_STABLE",
+  "department": "flood",
+  "action": "Check the slipped bank and hold it with sandbags and props",
+  "units": [
+   "works_1"
+  ],
+  "zone": "house_a",
+  "minutes": 12,
+  "needs": [
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "stable:slope"
+  ],
+  "cuts": [],
+  "group": "LS_SLOPE",
+  "sop": "ULB II-vi / UDA: monitor and secure landslide-prone areas",
+  "incidents": [
+   "landslide"
+  ]
+ },
+ {
+  "option_id": "LS_RES_A",
+  "department": "fire_rescue",
+  "action": "Dig out and rescue people trapped in house A",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_a",
+  "minutes": 12,
+  "needs": [
+   "stable:slope",
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "people_out:house_a"
+  ],
+  "cuts": [],
+  "group": "LS_RES_A",
+  "sop": "Fire III-ii: rescue trapped persons",
+  "incidents": [
+   "landslide"
+  ]
+ },
+ {
+  "option_id": "LS_RES_B",
+  "department": "fire_rescue",
+  "action": "Dig out and rescue people trapped in house B",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_b",
+  "minutes": 8,
+  "needs": [
+   "stable:slope",
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "people_out:house_b"
+  ],
+  "cuts": [],
+  "group": "LS_RES_B",
+  "sop": "Fire III-ii: rescue trapped persons",
+  "incidents": [
+   "landslide"
+  ]
+ },
+ {
+  "option_id": "LS_DEBRIS",
+  "department": "flood",
+  "action": "Clear landslide debris off the access road",
+  "units": [
+   "works_1"
+  ],
+  "zone": "access_road",
+  "minutes": 15,
+  "needs": [],
+  "gives": [
+   "passable:ambulance_route"
+  ],
+  "cuts": [],
+  "group": "LS_ROUTE",
+  "sop": "PWD (Roads) IV-i / Traffic IV-vii: clear roads and give emergency access",
+  "incidents": [
+   "landslide"
+  ]
+ },
+ {
+  "option_id": "LS_EVAC",
+  "department": "police",
+  "action": "Evacuate the houses next to the slope and cordon the road",
+  "units": [
+   "police_1",
+   "police_2"
+  ],
+  "zone": "access_road",
+  "minutes": 6,
+  "needs": [],
+  "gives": [
+   "cordon:slope"
+  ],
+  "cuts": [],
+  "group": "LS_EVAC",
+  "sop": "Police III-i/iv: evacuation and help for people with special needs",
+  "incidents": [
+   "landslide"
+  ]
+ },
+ {
+  "option_id": "RA_SAFE",
+  "department": "fire_rescue",
+  "action": "Make the crash safe: foam over leaking fuel and disconnect the car batteries",
+  "units": [
+   "engine_1"
+  ],
+  "zone": "junction_1",
+  "minutes": 5,
+  "needs": [
+   "power_confirmed:houses"
+  ],
+  "gives": [
+   "safe:crash"
+  ],
+  "cuts": [],
+  "group": "RA_SAFE",
+  "sop": "Fire: hazard control at the crash before extrication",
+  "incidents": [
+   "road accident"
+  ]
+ },
+ {
+  "option_id": "RA_FREE",
+  "department": "fire_rescue",
+  "action": "Cut open the car and free the trapped people",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "junction_1",
+  "minutes": 15,
+  "needs": [
+   "safe:crash",
+   "manned:junction_1"
+  ],
+  "gives": [
+   "people_out:junction_1"
+  ],
+  "cuts": [],
+  "group": "RA_FREE",
+  "sop": "Fire III-ii: rescue trapped persons (extrication)",
+  "incidents": [
+   "road accident"
+  ]
+ },
+ {
+  "option_id": "RA_AMB",
+  "department": "fire_rescue",
+  "action": "Take crash casualties to the near hospital",
+  "units": [
+   "ambulance_1",
+   "ambulance_2"
+  ],
+  "zone": "junction_1",
+  "minutes": 3,
+  "needs": [
+   "people_out:junction_1",
+   "manned:junction_1"
+  ],
+  "gives": [
+   "moved:junction_1"
+  ],
+  "cuts": [],
+  "group": "RA_AMB",
+  "sop": "Health III-ii/iii: triage and mobilise ambulances (golden hour)",
+  "incidents": [
+   "road accident"
+  ]
+ },
+ {
+  "option_id": "RA_AMB_FAR",
+  "department": "fire_rescue",
+  "action": "Take crash casualties to a hospital outside the power cut",
+  "units": [
+   "ambulance_1",
+   "ambulance_2"
+  ],
+  "zone": "junction_1",
+  "minutes": 8,
+  "needs": [
+   "people_out:junction_1",
+   "manned:junction_1"
+  ],
+  "gives": [
+   "moved:junction_1"
+  ],
+  "cuts": [],
+  "group": "RA_AMB",
+  "sop": "Health III-iii: mobilise ambulances to a safe hospital",
+  "incidents": [
+   "road accident"
+  ]
+ },
+ {
+  "option_id": "RA_DIVERT",
+  "department": "police",
+  "action": "Divert traffic away from the crash at the access road",
+  "units": [
+   "police_2",
+   "police_1"
+  ],
+  "zone": "access_road",
+  "minutes": 3,
+  "needs": [],
+  "gives": [
+   "diverted:junction_1"
+  ],
+  "cuts": [],
+  "group": "RA_DIVERT",
+  "sop": "Traffic III-ii: divert traffic to alternate roads",
+  "incidents": [
+   "road accident"
+  ]
+ },
+ {
+  "option_id": "GAS_CORDON",
+  "department": "police",
+  "action": "Evacuate the street and keep people and flames away from house A",
+  "units": [
+   "police_1",
+   "police_2"
+  ],
+  "zone": "access_road",
+  "minutes": 5,
+  "needs": [],
+  "gives": [
+   "cordon:gas"
+  ],
+  "cuts": [],
+  "group": "GAS_CORDON",
+  "sop": "Police III-i/iii: deploy for rescue, keep the area safe",
+  "incidents": [
+   "gas leak"
+  ]
+ },
+ {
+  "option_id": "GAS_SHUT",
+  "department": "fire_rescue",
+  "action": "Shut the cylinder valve and air out house A",
+  "units": [
+   "engine_1"
+  ],
+  "zone": "house_a",
+  "minutes": 6,
+  "needs": [
+   "power_confirmed:houses",
+   "cordon:gas"
+  ],
+  "gives": [
+   "gas_safe:house_a"
+  ],
+  "cuts": [],
+  "group": "GAS_SHUT",
+  "sop": "Fire: isolate the leak and ventilate (no sparks)",
+  "incidents": [
+   "gas leak"
+  ]
+ },
+ {
+  "option_id": "GAS_RES",
+  "department": "fire_rescue",
+  "action": "Bring the people out of house A once the gas is cleared",
+  "units": [
+   "rescue_1"
+  ],
+  "zone": "house_a",
+  "minutes": 5,
+  "needs": [
+   "gas_safe:house_a"
+  ],
+  "gives": [
+   "people_out:house_a"
+  ],
+  "cuts": [],
+  "group": "GAS_RES",
+  "sop": "Fire III-ii: rescue persons",
+  "incidents": [
+   "gas leak"
+  ]
+ },
+ {
+  "option_id": "GAS_AMB",
+  "department": "fire_rescue",
+  "action": "Take casualties from house A to the near hospital",
+  "units": [
+   "ambulance_1",
+   "ambulance_2"
+  ],
+  "zone": "house_a",
+  "minutes": 3,
+  "needs": [
+   "people_out:house_a",
+   "cordon:gas"
+  ],
+  "gives": [
+   "moved:house_a"
+  ],
+  "cuts": [],
+  "group": "GAS_AMB",
+  "sop": "Health III-iii: mobilise ambulances",
+  "incidents": [
+   "gas leak"
+  ]
+ },
+ {
+  "option_id": "GAS_AMB_FAR",
+  "department": "fire_rescue",
+  "action": "Take casualties from house A to a hospital outside the power cut",
+  "units": [
+   "ambulance_1",
+   "ambulance_2"
+  ],
+  "zone": "house_a",
+  "minutes": 8,
+  "needs": [
+   "people_out:house_a",
+   "cordon:gas"
+  ],
+  "gives": [
+   "moved:house_a"
+  ],
+  "cuts": [],
+  "group": "GAS_AMB",
+  "sop": "Health III-iii: mobilise ambulances to a safe hospital",
+  "incidents": [
+   "gas leak"
+  ]
  }
 ]

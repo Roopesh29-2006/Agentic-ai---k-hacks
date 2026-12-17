@@ -4,14 +4,16 @@ from collections import defaultdict
 
 from shared.shapes import Fact, Plan, PlanStep, Scores, TravelTime
 from .common import DATA, POLICE_HEAR_OF_DARK_MINUTES, load_json
-from .city import travel_times
+from .city import move_times, travel_times
 
-def houses(plan: Plan):
-    """Places with people to rescue: every zone a step works on to get people out, put a fire
-    out or move casualties, plus every zone in data/zones.json whose id starts with 'house'."""
+def houses(plan: Plan, facts=None):
+    """Places with people to rescue: the incident's people and danger zones (data/playbooks.json),
+    plus every zone a step works on to get people out, put a fire out or move casualties.
+    Without facts (old callers) every zone in data/zones.json whose id starts with 'house' counts too."""
     from .common import zones
-    out = {z for z in zones() if z.startswith("house")}
-    hz = _area_hazards() or {}
+    hz = _area_hazards(facts) or {}
+    # With no people list for this incident (or no facts), every 'house' zone counts, as before.
+    out = set() if facts is not None and hz.get("people") else {z for z in zones() if z.startswith("house")}
     out |= set(hz.get("people", {})) | set(hz.get("burning", {}))
     for s in plan.steps:
         for g in s.gives:
@@ -31,10 +33,13 @@ def _first_end(plan, condition):
     return min(ends) if ends else None
 
 
-def _area_hazards():
-    """The hazard list module 1's safety judge reads from data/area.json, so both modules judge
-    safety the same way. None when the file has no hazard list (then the defaults below are used)."""
+def _area_hazards(facts=None):
+    """The hazard list module 1's safety judge reads for this incident type (data/playbooks.json;
+    fire uses data/area.json), so both modules judge safety the same way. None when there is none."""
     try:
+        if facts is not None:
+            from .playbooks import hazards_for
+            return hazards_for(facts)
         return load_json(DATA / "area.json").get("hazards")
     except Exception:
         return None
@@ -43,7 +48,7 @@ def _area_hazards():
 def hazards(plan: Plan, facts: list[Fact]):
     """Each hazard: (what, which steps it applies to, minute it is cleared or None).
     Read from the shared hazard list in data/area.json when it is there."""
-    hz = _area_hazards() or {}
+    hz = _area_hazards(facts) or {}
     out = []
     # Live power: a zone stays live until a step confirms the power is dead (rule 1). A caller
     # saying "power_line = off" is not enough on its own.
@@ -51,20 +56,26 @@ def hazards(plan: Plan, facts: list[Fact]):
     until = live.get("until", "power_confirmed:houses")
     allowed = set(live.get("allowed_units", []))
     cleared = _first_end(plan, until)
-    for z in sorted(set(live.get("zones", [])) | set(houses(plan))):
+    for z in sorted(set(live.get("zones", [])) | set(houses(plan, facts))):
         if allowed:
             applies = lambda s, z=z: s.zone == z and s.unit not in allowed
         else:
             applies = lambda s, z=z: s.zone == z and s.department != "eb"
         out.append((f"live power at {z}", applies, cleared))
-    # Fire: nobody but the crew putting it out enters a burning house.
-    if "fire" in str(_fact(facts, "incident_type", "")):
+    # Fire (or the incident's own danger, e.g. a collapsed house that is not shored yet): nobody but
+    # the crew making it safe enters before it is safe.
+    fire = "fire" in str(_fact(facts, "incident_type", ""))
+    if fire or hz.get("danger_always"):
         burning = dict(hz.get("burning", {}))
-        for h in houses(plan):
-            burning.setdefault(h, f"fire_out:{h}")
+        if fire:
+            for h in houses(plan, facts):
+                burning.setdefault(h, f"fire_out:{h}")
+        word = "fire" if fire else "danger"
+        exempt = set(hz.get("danger_exempt_units", []))
         for z, cond in sorted(burning.items()):
-            out.append((f"fire in {z}",
-                        lambda s, z=z, c=cond: s.zone == z and c not in s.gives, _first_end(plan, cond)))
+            out.append((f"{word} in {z}",
+                        lambda s, z=z, c=cond: s.zone == z and c not in s.gives and s.unit not in exempt,
+                        _first_end(plan, cond)))
     # Flood: ambulances only use the route once it is confirmed passable.
     fl = hz.get("flooded", {})
     deep = fl.get("deep", ["ankle", "knee", "unknown"])
@@ -91,7 +102,7 @@ def score(plan: Plan, facts: list[Fact]) -> Scores:
     last_person_out: minute the last house has its people out (None if some house never does).
     worst_wait: longest minutes any house's casualties wait until an ambulance moves them
     (None if some house's casualties are never moved)."""
-    H = houses(plan)
+    H = houses(plan, facts)
     out_at = {h: _first_end(plan, f"people_out:{h}") for h in H}
     moved_at = {h: _first_end(plan, f"moved:{h}") for h in H}
     return Scores(
@@ -112,7 +123,8 @@ def run_baseline(facts: list[Fact], times: list[TravelTime]) -> Plan:
 
 def _baseline(facts, times, police_react=True):
     """police_react=False is the old version, where police hold the junction from the start."""
-    options = load_json(DATA / "options.json")
+    from .playbooks import options_for
+    options = options_for(facts)          # this incident's jobs, from the department SOP playbook
     first = {}
     for o in options:
         first.setdefault(o["group"], o)
@@ -121,7 +133,7 @@ def _baseline(facts, times, police_react=True):
     if not isinstance(closed, list):
         closed = []
 
-    steps, gives_at, unit_free, problems = [], {}, defaultdict(int), []
+    steps, gives_at, unit_free, problems, unit_zone = [], {}, defaultdict(int), [], {}
     todo = list(first.values())
     # Steps that hold a junction wait for that junction to go dark (only when police_react).
     reactive = [o for o in todo if police_react and any(g.startswith("manned:") for g in o["gives"])]
@@ -140,8 +152,17 @@ def _baseline(facts, times, police_react=True):
                 todo.remove(o)
                 progressed = True
                 continue
-            leave = unit_free[unit]
-            arrive = leave + travel if leave == 0 else leave       # second job: unit is already nearby
+            leave, prev = unit_free[unit], unit_zone.get(unit)
+            if prev is None:
+                arrive = leave + travel
+            else:                                                  # second job: drive on from the last zone
+                hop = 0 if prev == o["zone"] else move_times(closed, []).get((prev, o["zone"]))
+                if hop is None:
+                    problems.append(f"{o['option_id']}: {unit} cannot drive from {prev} to {o['zone']}")
+                    todo.remove(o)
+                    progressed = True
+                    continue
+                arrive = leave + hop
             start = max([math.ceil(arrive)] + [gives_at[n] for n in own_needs])   # never earlier than arrival
             end = start + o["minutes"]
             steps.append(PlanStep(option_id=o["option_id"], department=o["department"], unit=unit,
@@ -151,7 +172,7 @@ def _baseline(facts, times, police_react=True):
                                   reason="Baseline: this department acts alone."))
             for gv in o["gives"]:
                 gives_at[gv] = min(gives_at.get(gv, 10**9), end)
-            unit_free[unit] = end
+            unit_free[unit], unit_zone[unit] = end, o["zone"]
             todo.remove(o)
             progressed = True
         if not progressed:
@@ -225,7 +246,7 @@ def _baseline(facts, times, police_react=True):
                 problems.append(f"{w.option_id}: {w.text}")
 
     done = Plan(status="ok", steps=steps)
-    houses_out = {h: _first_end(done, f"people_out:{h}") for h in houses(done)}
+    houses_out = {h: _first_end(done, f"people_out:{h}") for h in houses(done, facts)}
     known = {h: m for h, m in houses_out.items() if m is not None}
     worst = max(known, key=known.get) if known else None
     problems.insert(0, "Baseline: no department waits for another; same units, roads and travel times.")

@@ -98,6 +98,8 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
     log: list[LogRow] = []
     fact_names = [f"{f.name}={f.value}" for f in facts]
     facts, closed, dark = apply_changes(facts, changes)
+    from .incident import activate
+    kind = activate(facts)                    # this incident's SOP jobs and hazards (data/playbooks.json)
     for c in changes:
         log.append(LogRow(time=_now(), who=operator, step="change", decision=f"{c.kind} {c.target}",
                           inputs=[c.note] if c.note else [], result="applied"))
@@ -105,7 +107,7 @@ def run_pipeline(facts: list[Fact], changes: list[Change], operator: str) -> dic
     result = {"status": "", "plan": Plan(status="no_safe_plan"), "verdicts": [], "warnings": [], "arrivals": [],
               "tries": 0, "history": [], "rejected": [], "hold": [], "notices": call.notices, "samples_used": [],
               "facts": facts, "closed_roads": closed, "dark_junctions": dark, "operator": operator, "log": log,
-              "message": ""}
+              "message": "", "incident": kind}
 
     supported = next((f.value for f in facts if f.name == "supported"), "unknown")
     if supported == "no":
@@ -216,6 +218,8 @@ def compare_plans(result: dict) -> dict:
     """Adds result["compare"]: scores for our plan and for departments acting alone. Plain dicts."""
     call = Caller()
     facts = result["facts"]
+    from .incident import activate
+    activate(facts)
     times = call("travel_times", result["closed_roads"], result["dark_junctions"])
     alone = call("run_baseline", facts, times)
     ours = result["plan"]

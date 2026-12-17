@@ -37,6 +37,11 @@ STUCK_WORDS = r"\b(trap\w*|stuck|stuk|strand\w*|marooned|(?:can'?t|cannot|unable
               r"kapa?a?thu\w*)\b"
 FLOOD_RESCUE = "flood rescue"
 GENERIC_PLACE_WORDS = {"road", "rd", "street", "st", "lane", "nagar", "main", "the"}
+# Earthquake, landslide, road accident, gas leak: accepted only if the quote has one of that type's words
+# (data/playbooks.json).
+_BOOK = json.loads((Path(__file__).resolve().parent.parent / "data" / "playbooks.json").read_text(encoding="utf-8"))
+OTHER_TYPES = {t: p for t, p in _BOOK["types"].items() if t in AREA["incident_types"] and "fire" not in t
+               and t != FLOOD_RESCUE}
 SAME_ONLY = {"incident_type", "place"}      # "the same fire" confirms what and where, nothing else
 
 YES_NO = {"type": "string", "enum": ["yes", "no"]}
@@ -82,7 +87,8 @@ happening_now: "yes" if the report is about an emergency happening now, "no" if 
 not an emergency (for example a question about an old fire), "unclear" otherwise.
 For every fact, "quote" must be words copied exactly from the report (a short phrase) that state it.
 - incident_type: "fire with flooding" (fire and water/flooding), "fire", "flood rescue" (water or flooding with
-  people stuck or trapped, and no fire), or "other" for anything else.
+  people stuck or trapped, and no fire), {"; ".join(f'"{t}" ({p["describe"]})' for t, p in OTHER_TYPES.items())},
+  or "other" for anything else.
 - place: the place words exactly as written in the report.
 - people_inside: "yes" if someone is still inside, trapped, stuck or missing in the building.
 - injured: a whole number of injured or burnt people, only if a number is given ("nobody else is hurt" = 0).
@@ -215,6 +221,11 @@ def check_raw(raw: dict, text: str) -> tuple[dict[str, tuple[Any, str, str]], li
                 dropped.append(f"incident_type='flood rescue': {why_flood}, stored as unknown")
                 keep[name] = ("unknown", quote.strip(), "")
                 continue
+        elif name == "incident_type" and value in OTHER_TYPES:
+            if not re.search(OTHER_TYPES[value]["words"], quote.lower()):
+                dropped.append(f"incident_type={value!r}: no {value} word in the quote, stored as unknown")
+                keep[name] = ("unknown", quote.strip(), "")
+                continue
         elif name == "incident_type" and value != OTHER and not re.search(FIRE_WORDS, quote.lower()):
             dropped.append(f"incident_type={value!r}: no fire word in the quote, stored as unknown")
             keep[name] = ("unknown", quote.strip(), "")
@@ -250,7 +261,13 @@ def keyword_reader(text: str) -> dict:
     elif re.search(WATER_WORDS, low) and re.search(STUCK_WORDS, low):
         add("incident_type", FLOOD_RESCUE, WATER_WORDS)
     else:
-        add("incident_type", OTHER, r"gas|leak|accident|collaps|crash|explos|flood|landslide|riot")
+        # most specific first: mud after a landslide is a landslide, a crash with leaking fuel is a road accident
+        for t in ("landslide", "earthquake", "road accident", "gas leak"):
+            if t in OTHER_TYPES and re.search(OTHER_TYPES[t]["words"], low):
+                add("incident_type", t, OTHER_TYPES[t]["words"])
+                break
+        else:
+            add("incident_type", OTHER, r"leak|explos|riot|chemical")
     known = next((p for p in AREA["places"] if p.lower() in low), None)
     m = re.search(r"\b(?:in|at|near|on|by)\s+((?:[A-Z][\w.]*\s?)+)", text)
     place = known or (m.group(1).strip() if m else None)

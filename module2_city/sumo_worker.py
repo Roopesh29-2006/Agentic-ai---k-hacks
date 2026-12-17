@@ -7,6 +7,7 @@ Job (all times are seconds after the report; SUMO first warms up background traf
 {
   "closed_edges": ["edge", ...],                     # shut for everyone
   "dark": [{"node": "tls id", "start": 0, "end": null}],  # signals off, approach speed capped
+  "slow": [{"edges": ["edge"], "factor": 0.7}],      # roads estimated likely hit (estimate.py)
   "trips": [{"id": "x", "from": "edge", "to": "edge", "depart": 0}]
 }
 Answer:
@@ -24,16 +25,28 @@ import traci
 
 from .common import DARK_JUNCTION_SPEED, GIVE_UP_SECONDS, NET_FILE, TRAFFIC_FILE, WARMUP_SECONDS
 
-VEH_RE = re.compile(r'<vehicle id="[^"]*"[^>]*>\s*<route edges="([^"]*)"\s*/>\s*</vehicle>')
+VEH_RE = re.compile(r'<vehicle id="([^"]*)" depart="([^"]*)"[^>]*>\s*<route edges="([^"]*)"\s*/>\s*</vehicle>')
 
 
 def _background(closed):
-    """Background cars, minus any whose route uses a closed road (those drivers stay home)."""
+    """Background cars. A car whose usual route uses a closed road does not vanish: it becomes a
+    trip from the same start to the same goal, and SUMO finds it a way round the closure when it
+    leaves. So the detour traffic loads the roads next to the closure, as it would in the city.
+    Only a car that starts or ends on a closed road piece stays home (it cannot leave or arrive)."""
     text = TRAFFIC_FILE.read_text(encoding="utf-8")
-    keep = [m.group(0) for m in VEH_RE.finditer(text) if not closed & set(m.group(1).split())]
+    keep, moved, home = [], 0, 0
+    for m in VEH_RE.finditer(text):
+        vid, depart, route = m.group(1), m.group(2), m.group(3).split()
+        if not closed & set(route):
+            keep.append(m.group(0))
+        elif route[0] in closed or route[-1] in closed:
+            home += 1
+        else:
+            keep.append(f'<trip id="{vid}" depart="{depart}" from="{route[0]}" to="{route[-1]}"/>')
+            moved += 1
     tmp = Path(tempfile.mkdtemp()) / "bg.rou.xml"
     tmp.write_text("<routes>\n" + "\n".join(keep) + "\n</routes>\n", encoding="utf-8")
-    return tmp
+    return tmp, moved, home
 
 
 def _incoming_lanes(node):
@@ -53,7 +66,10 @@ def run(job):
     for e in sorted(starts):
         notes.append(f"a unit starts on closed road piece {e}; it is allowed to drive off it")
     closed -= starts
-    bg = _background(closed)
+    bg, detoured, stayed = _background(closed)
+    if detoured or stayed:
+        notes.append(f"background traffic: {detoured} cars that used a closed road drive round it, "
+                     f"{stayed} start or end on it and stay home")
     traci.start([sumo.SUMO_HOME + "/bin/sumo", "-n", str(NET_FILE), "-r", str(bg),
                  "--seed", "42", "--no-step-log", "true", "--no-warnings", "true",
                  "--ignore-route-errors", "true", "--time-to-teleport", "300"],
@@ -62,6 +78,13 @@ def run(job):
         for e in closed:
             for i in range(traci.edge.getLaneNumber(e)):
                 traci.lane.setDisallowed(f"{e}_{i}", ["all"])
+        for s in job.get("slow", []):              # probably hit too, nobody reported it: slower
+            for e in s["edges"]:
+                if e in closed:
+                    continue
+                for i in range(traci.edge.getLaneNumber(e)):
+                    lane = f"{e}_{i}"
+                    traci.lane.setMaxSpeed(lane, traci.lane.getMaxSpeed(lane) * s["factor"])
 
         # Dark junctions: remember normal speeds and signal programs so they can be restored.
         dark = []

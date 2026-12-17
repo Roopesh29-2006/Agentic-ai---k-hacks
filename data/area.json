@@ -1,14 +1,19 @@
 {
  "name": "River View Road demo area",
  "places": [
-  "River View Road"
+  "River View Road",
+  "River Road junction"
  ],
  "incident_types": [
   "fire with flooding",
   "fire",
-  "flood rescue"
+  "flood rescue",
+  "earthquake",
+  "landslide",
+  "road accident",
+  "gas leak"
  ],
- "refuse_text": "This demo covers fires on River View Road, Kotturpuram only.",
+ "refuse_text": "This demo covers fires, flood rescues, earthquakes, landslides, road accidents and gas leaks on River View Road and the River Road junction, Kotturpuram only.",
  "hazards": {
   "note": "Read by Module 1's safety judge. Zones from data/zones.json.",
   "live": {

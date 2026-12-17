@@ -56,9 +56,10 @@ class IncidentType(unittest.TestCase):
 
     def test_tap_answers_from_area_plus_other(self):
         q = next_question([fact("place", "River View Road")])
-        self.assertEqual(q.answers, {"Fire with flooding": "fire with flooding", "Fire": "fire",
-                                     "Flood rescue": "flood rescue", "Something else": "other",
-                                     "Don't know": "unknown"})
+        from module1_think.questions import AREA
+        self.assertEqual(q.answers, {**{t[0].upper() + t[1:]: t for t in AREA["incident_types"]},
+                                     "Something else": "other", "Don't know": "unknown"})
+        self.assertEqual(list(q.answers)[:3], ["Fire with flooding", "Fire", "Flood rescue"])
 
     def test_other_asks_nothing_more(self):
         self.assertIsNone(next_question([fact("place", "River View Road"), fact("incident_type", "other", "question")]))
