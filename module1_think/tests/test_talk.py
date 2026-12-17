@@ -160,13 +160,12 @@ class Promises(unittest.TestCase):
         self.assertTrue(any("no longer needs" in e["text"] for e in entries(log, kind="decision")))
 
     def test_rejected_option_cannot_be_promised(self):
-        script = Script(r1={"eb": eb_asks_police()},
-                        r2={"police": {"answer": "yes", "option_id": "POL_HOLD", "unit": "police_1", "minute": 5,
-                                       "text": "ok"}})
-        _, log = run(script, rejected=["EB_WHOLE", "POL_HOLD"])
-        a = entries(log, kind="answer", **{"from": "Police"})[0]
-        self.assertIs(a["checked"], False)
-        self.assertIn("rejected", a["text"])
+        t = talk.Talk(F, T, W1, ["EB_WHOLE", "POL_HOLD"], [])
+        t.drafts = t.working = {d: list(p) for d, p in t.backup.items()}
+        ok, why = t.check_promise("police", {"need": "manned:junction_1", "by_minute": 9},
+                                  {"answer": "yes", "option_id": "POL_HOLD", "unit": "police_1", "minute": 5})
+        self.assertIs(ok, False)
+        self.assertIn("rejected", why)
 
 
 class NoFreeUnit(unittest.TestCase):
@@ -228,25 +227,40 @@ class Lookups(unittest.TestCase):
 
 
 class Budget(unittest.TestCase):
-    def test_never_more_than_8_and_2_kept_for_finals(self):
-        def asks(to, need):
-            def r1(view):
-                a = fastest(view)
-                a["request"] = {"to": to, "need": need, "by_minute": 30, "why": "x"}
-                return a
-            return r1
-        s = Script(r1={"police": asks("flood", "passable:ambulance_route"), "eb": eb_asks_police(),
-                       "fire_rescue": asks("eb", "power_confirmed:houses"),
-                       "flood": asks("police", "clear:access_road")},
+    def test_budget_and_2_kept_for_finals(self):
+        def fire(view):
+            a = fastest(view)
+            a["request"] = {"to": "eb", "need": "power_confirmed:houses", "by_minute": 30, "why": "x"}
+            return a
+
+        def flood(view):                                          # learns something new: wants a final call
+            a = fastest(view)
+            a["lookups"] = ["who_is_free police"]
+            return a
+        s = Script(r1={"eb": eb_asks_police(), "fire_rescue": fire, "flood": flood},
                    r2={d: (lambda v: {"answer": "no", "option_id": v["options"][0]["option_id"],
                                       "unit": v["options"][0]["available_units"][0]["unit"], "minute": 0,
-                                      "text": "Busy."}) for d in ("police", "eb", "flood")})
-        _, log = run(s)
-        self.assertLessEqual(len(s.calls), 8)
+                                      "text": "Busy."}) for d in ("police", "eb")})
+        with mock.patch.object(talk, "MAX_CALLS", 7):
+            _, log = run(s)
+        self.assertLessEqual(len(s.calls), 7)
         self.assertEqual(agents.LAST_STATS["ai_calls"], len(s.calls))
-        self.assertEqual(len([c for c in s.calls if c[0] == 2]), 2)    # 8 - 4 drafts - 2 kept
-        self.assertEqual(len([c for c in s.calls if c[0] == 3]), 2)
+        self.assertEqual(len([c for c in s.calls if c[0] == 2]), 1)    # 7 - 4 drafts - 2 kept for finals
+        self.assertEqual(len([c for c in s.calls if c[0] == 3]), 2)    # 3 want a final call, 2 get one
         self.assertTrue(any("no AI calls left" in e["text"] for e in log))
+
+    def test_request_nobody_needs_is_dropped_without_a_call(self):
+        def police(view):                                         # police options need nothing from EB
+            a = fastest(view)
+            a["request"] = {"to": "eb", "need": "power_off:houses", "by_minute": 5, "why": "x"}
+            return a
+        s = Script(r1={"police": police})
+        _, log = run(s)
+        r = entries(log, kind="request", **{"from": "Police"})[0]
+        self.assertIn("DROPPED by code: none of your options needs it", r["text"])
+        self.assertIs(r["checked"], False)
+        self.assertNotIn((2, "eb"), s.calls)
+        self.assertFalse(entries(log, kind="answer", to="Police"))
 
 
 class AIOff(unittest.TestCase):
@@ -256,7 +270,7 @@ class AIOff(unittest.TestCase):
         log = agents.LAST_TALK
         self.assertTrue(p)
         self.assertTrue(all(e["by_ai"] is False for e in log))
-        self.assertTrue(all("no talking" in e["text"] for e in log))
+        self.assertTrue(all("no talking" in e["text"] for e in log if e["from"] != "code"))
         self.assertFalse(entries(log, kind="request"))
 
     def test_limit_in_round_1_skips_talking(self):
