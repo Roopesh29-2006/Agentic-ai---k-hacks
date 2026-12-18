@@ -45,7 +45,8 @@ class Cascades(unittest.TestCase):
         self.assertEqual(w["ambulance_route"].fix_need, "manned:junction_1")
 
     def test_section_only_hits_ambulance_route(self):
-        self.assertEqual(set(self.hurts(["section_1"])), {"ambulance_route"})
+        # never the hospital; since the water and drain links, also the homes' water and the access road
+        self.assertEqual(set(self.hurts(["section_1"])), {"ambulance_route", "drinking_water", "access_road"})
 
     def test_cut_in_the_middle_of_a_chain(self):
         self.assertIn("ambulance_route", self.hurts(["signals_1"]))
@@ -60,7 +61,8 @@ class Cascades(unittest.TestCase):
 
     def test_one_warning_per_harm_per_option(self):
         ws = find_cascades([cut("X", ["feeder_1", "section_1"])])
-        self.assertEqual(len(ws), 2)
+        self.assertEqual(len(ws), 4)                     # hospital, ambulance route, drinking water, access road
+        self.assertEqual(len({w.hurts for w in ws}), len(ws))
 
 
 class Scoring(unittest.TestCase):

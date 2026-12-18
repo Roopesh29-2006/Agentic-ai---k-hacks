@@ -34,5 +34,25 @@
  {
   "from": "pole_1",
   "to": "house_b"
+ },
+ {
+  "from": "section_1",
+  "to": "water_pump_1"
+ },
+ {
+  "from": "water_pump_1",
+  "to": "drinking_water"
+ },
+ {
+  "from": "section_1",
+  "to": "drain_pump_1"
+ },
+ {
+  "from": "drain_pump_1",
+  "to": "access_road"
+ },
+ {
+  "from": "garbage_drain_1",
+  "to": "drain_pump_1"
  }
 ]

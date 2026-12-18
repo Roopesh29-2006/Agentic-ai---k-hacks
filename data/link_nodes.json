@@ -1,0 +1,60 @@
+{
+ "about": "Every node in links.json: who owns it, and its name when it is not a zone (zones take their name from zones.json). 'effect' is what the last node of a chain means for people; a cut that reaches a node with an effect gives a hidden-harm warning. Made-up places say so. Owners: Police/Traffic, EB/Energy, Water board, Corporation/Waste, Hospital. No numbers of homes or people are given: population.json has no area for them.",
+ "nodes": {
+  "feeder_1": {
+   "owner": "EB/Energy"
+  },
+  "section_1": {
+   "owner": "EB/Energy"
+  },
+  "pole_1": {
+   "name": "Power pole feeding houses A and B",
+   "owner": "EB/Energy"
+  },
+  "house_a": {
+   "owner": "EB/Energy"
+  },
+  "house_b": {
+   "owner": "EB/Energy"
+  },
+  "hospital_1": {
+   "owner": "Hospital"
+  },
+  "ventilators": {
+   "name": "Ventilators at River Hospital (made up)",
+   "owner": "Hospital"
+  },
+  "signals_1": {
+   "name": "Traffic signals at River Road junction",
+   "owner": "Police/Traffic"
+  },
+  "junction_1": {
+   "owner": "Police/Traffic"
+  },
+  "ambulance_route": {
+   "name": "Ambulance route",
+   "owner": "Police/Traffic"
+  },
+  "water_pump_1": {
+   "name": "Drinking-water pumping station (made up)",
+   "owner": "Water board"
+  },
+  "drinking_water": {
+   "name": "Homes on River View Road (drinking water)",
+   "owner": "Water board",
+   "effect": "homes on River View Road lose water"
+  },
+  "drain_pump_1": {
+   "name": "Storm-water drain pump (made up)",
+   "owner": "Corporation/Waste"
+  },
+  "access_road": {
+   "owner": "Police/Traffic",
+   "effect": "the access road floods deeper"
+  },
+  "garbage_drain_1": {
+   "name": "Storm-water drain choked by garbage (made up)",
+   "owner": "Corporation/Waste"
+  }
+ }
+}

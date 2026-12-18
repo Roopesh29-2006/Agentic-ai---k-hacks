@@ -8,6 +8,8 @@ from pathlib import Path
 import pydeck as pdk
 import streamlit as st
 
+from module2_city.cascades import describe   # a warning's chain with owners
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 e = html.escape
 PX = pdk.types.String("pixels")          # a plain string would be read as a formula and draw metres
@@ -224,7 +226,7 @@ def one_try(r, units, i):
     with right:
         st.markdown("#### Hidden harm found")
         for w in h["warnings"]:
-            st.markdown(f'<div class="harm">{e(w.text)}<small>{e(" → ".join(plain(x) for x in w.chain))}</small></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="harm">{e(w.text)}<small>{e(describe(w.chain))}</small></div>', unsafe_allow_html=True)
         if not h["warnings"]:
             st.caption("None in this round.")
         st.markdown("#### The five checks")

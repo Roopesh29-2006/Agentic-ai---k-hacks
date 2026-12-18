@@ -20,6 +20,7 @@ from module3_plan import log as dlog  # noqa: E402
 from module3_plan import report as rpt  # noqa: E402
 from module3_plan.api import run_pipeline  # noqa: E402
 from module3_plan.pipeline import PLAIN, Caller, another_plan, compare_plans, load_json, load_result  # noqa: E402
+from module2_city.cascades import describe as chain_words  # noqa: E402  (a warning's chain with owners)
 
 st.set_page_config(page_title="City Response Control Room", page_icon="🚨", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -378,7 +379,7 @@ def report_dialog():
             st.caption("No knock-on effects found.")
         for w in r["warnings"]:
             st.markdown(f":orange-badge[⚡ {w.option_id}] {w.text}")
-            st.caption(f"Chain: {' → '.join(w.chain)}" + (f" · Fix: wait for '{w.fix_need}'" if w.fix_need else "")
+            st.caption(f"Chain: {chain_words(w.chain)}" + (f" · Fix: wait for '{w.fix_need}'" if w.fix_need else "")
                        + (" · No data about part of this chain." if w.no_data else ""))
     with st.container(key="card_r_judges"):
         st.markdown("#### Judges’ verdicts")

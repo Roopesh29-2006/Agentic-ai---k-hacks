@@ -7,6 +7,7 @@ from datetime import datetime
 import altair as alt
 import pandas as pd
 
+from module2_city.cascades import describe   # a warning's chain with owners
 from shared.shapes import Plan
 from .pipeline import PLAIN, load_json
 
@@ -258,7 +259,7 @@ def to_html(g) -> str:
     depts = "".join(f"<h3><span class='dot' style='background:{DEPT_COLOR[d]}'></span>{e(name)}</h3>" + _table(df)
                     for name, df in dept_tables(plan).items() for d in [next(x for x, n in DEPTS.items() if n == name)])
     warnings = "".join(f"<p><span class='badge warn'>{e(w.option_id)}</span> {e(w.text)}<br>"
-                       f"<span class='meta'>Chain: {e(' → '.join(w.chain))}"
+                       f"<span class='meta'>Chain: {e(describe(w.chain))}"
                        f"{' · Fix: wait for ' + e(w.fix_need) if w.fix_need else ''}</span></p>"
                        for w in r["warnings"]) or "<p class='meta'>No knock-on effects found.</p>"
     judges = "".join(f"<tr><td><b>{e(JUDGE_NAMES.get(v.judge, v.judge))}</b></td><td><span class='badge {v.result}'>"
