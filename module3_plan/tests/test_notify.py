@@ -110,6 +110,9 @@ class Send(Base):
         self.assertEqual(labels["STAND_DOWN"], [])
         for p in fake.sent:
             self.assertTrue(p["title"].startswith("SIMULATED EXERCISE"))
+        tags = {k: p["tags"] for k, p in zip(kinds, fake.sent)}
+        self.assertEqual(tags, {"GO": ["green_circle"], "UPDATE": ["orange_circle"], "REMINDER": ["large_blue_circle"],
+                                "GO_AND_WAIT": ["yellow_circle"], "WAIT": ["yellow_circle"], "STAND_DOWN": ["white_circle"]})
 
         go = fake.sent[0]
         reached = go["actions"][0]
@@ -117,6 +120,7 @@ class Send(Base):
         self.assertEqual(json.loads(reached["body"]), reply("GO:reached"))
         problem = json.loads(go["actions"][2]["body"])
         self.assertTrue(problem["title"].startswith("SIMULATED EXERCISE"))
+        self.assertEqual(problem["message"], "U1: what is the problem?")         # not in units.json: the id
         choices = [(a["label"], json.loads(a["body"])["state"], json.loads(a["body"])["minutes"])
                    for a in problem["actions"]]
         self.assertEqual(choices, [("10 min late", "late", 10), ("20 min late", "late", 20),
@@ -152,6 +156,14 @@ class Replies(Base):
         def boom(url):
             raise OSError("down")
         self.assertEqual(notify.read_replies(get=boom), [])
+
+
+class ProblemFollowUp(unittest.TestCase):
+    def test_uses_the_team_name(self):
+        msg = {**job("p1", department="fire_rescue"), "unit": "engine_1"}
+        problem = notify._problem_notification(msg, "t-fire", "t-reply")
+        self.assertEqual(problem["message"], "Fire engine 1: what is the problem?")
+        self.assertNotIn("engine_1", problem["message"])
 
 
 if __name__ == "__main__":

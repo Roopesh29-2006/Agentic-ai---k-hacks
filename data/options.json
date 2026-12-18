@@ -2,7 +2,7 @@
  {
   "option_id": "POL_HOLD",
   "department": "police",
-  "action": "Direct traffic at the junction by hand",
+  "action": "Direct traffic by hand at River Road junction",
   "units": [
    "police_1",
    "police_2"
@@ -155,7 +155,7 @@
  {
   "option_id": "EB_TEST",
   "department": "eb",
-  "action": "Second person tests that the line is dead",
+  "action": "Test that the line is dead (second check)",
   "units": [
    "eb_tester"
   ],

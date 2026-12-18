@@ -3,6 +3,7 @@
 Control -> phones (one per job):
     {"id", "dispatch_id", "department", "unit", "option_id", "kind", "title", "text"}
     kind: GO_AND_WAIT | GO | WAIT | UPDATE | STAND_DOWN | REMINDER
+    The colour on the phone comes from the ntfy tag for the kind (TAGS); titles and texts carry no emoji.
 Phones -> control (sent by the notification's buttons):
     {"id", "dispatch_id", "department", "unit", "option_id", "state", "minutes"}
     state: reached | done | late | failed; minutes is 10 or 20 for late, otherwise 0.
@@ -46,11 +47,21 @@ BUTTONS = {
     "STAND_DOWN": (),
 }
 LABELS = {"reached": "Reached", "done": "Done", "problem": "Problem"}
+TAGS = {                                # ntfy shows these as a coloured dot before the title
+    "GO": ["green_circle"],
+    "WAIT": ["yellow_circle"],
+    "GO_AND_WAIT": ["yellow_circle"],
+    "UPDATE": ["orange_circle"],
+    "STAND_DOWN": ["white_circle"],
+    "REMINDER": ["large_blue_circle"],
+}
 PROBLEM_CHOICES = (("10 min late", "late", 10), ("20 min late", "late", 20), ("Can't do it", "failed", 0))
 MESSAGE_KEYS = ("id", "dispatch_id", "department", "unit", "option_id", "kind", "title", "text")
 REPLY_KEYS = ("id", "dispatch_id", "department", "unit", "option_id", "state", "minutes")
 
 _ENV = Path(__file__).resolve().parent.parent / ".env"
+_DATA = Path(__file__).resolve().parent.parent / "data"
+_TEAMS = None                          # unit id -> team name, read once
 
 # Module state survives Streamlit reruns: the module is imported once per server process.
 _lock = threading.Lock()
@@ -125,6 +136,17 @@ def _reply_action(label, reply, reply_topic):
     }
 
 
+def _team(unit):
+    """The team's name from data/units.json ("Fire engine 1"), or the unit id if it is not there."""
+    global _TEAMS
+    if _TEAMS is None:
+        try:
+            _TEAMS = {u["id"]: u["name"] for u in json.loads((_DATA / "units.json").read_text(encoding="utf-8"))}
+        except (OSError, ValueError, KeyError, TypeError):
+            _TEAMS = {}
+    return _TEAMS.get(unit, unit)
+
+
 def _problem_notification(msg, topic, reply_topic):
     """The second notification Problem publishes: how late, or can't do it."""
     actions = [
@@ -134,7 +156,7 @@ def _problem_notification(msg, topic, reply_topic):
     return {
         "topic": topic,
         "title": _title(f"Problem: {msg['title']}"),
-        "message": f"{msg['unit']}: what is the problem?",
+        "message": f"{_team(msg['unit'])}: what is the problem?",
         "priority": 4,
         "actions": actions,
     }
@@ -161,6 +183,7 @@ def build(msg, topic, reply_topic):
         "title": _title(msg["title"]),
         "message": str(msg["text"]),
         "priority": 4 if msg["kind"] in ("GO", "GO_AND_WAIT", "REMINDER") else 3,
+        "tags": list(TAGS[msg["kind"]]),
     }
     if actions:
         note["actions"] = actions

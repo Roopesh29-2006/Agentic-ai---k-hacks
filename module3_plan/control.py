@@ -10,6 +10,7 @@ No screen code and no internet here. `state` is a plain dict that can be saved a
 import json
 import math
 import secrets
+from datetime import datetime
 from pathlib import Path
 
 from shared.connect import find_cascades, judge, propose
@@ -124,28 +125,138 @@ def _retime(state, plan, now) -> Plan:
 
 
 # ---------- messages ----------
-def _message(state, step, kind, text) -> dict:
+# Phones see clock time (HH:MM, 24-hour), never plan minutes. Titles are a friendly status and the team; the colour
+# comes from the ntfy tag (notify.TAGS). Bodies are at most 4 short lines, the action first.
+STATUS = {"GO": "Go ahead", "WAIT": "Get ready", "GO_AND_WAIT": "Get ready", "UPDATE": "Time changed",
+          "STAND_DOWN": "Not needed now", "REMINDER": "How is it going?"}
+# Needs that get a safety line in GO, in this order, best first within a line. At most MAX_SAFETY lines.
+SAFETY = (("power", ("power_confirmed", "power_off"), {"power_confirmed": "\u26a1 Power at {place} is off ({unit} checked at {at})",
+                                                       "power_off": "\u26a1 Power at {place} was cut ({unit} at {at})"}),
+          ("fire", ("fire_out",), {"fire_out": "\U0001f525 Fire at {place} is out ({unit} at {at})"}),
+          ("route", ("passable",), {"passable": "\U0001f691 Route to {hospital} checked passable ({unit} at {at})"}))
+MAX_SAFETY = 2
+
+
+def _clock(state, minute) -> str:
+    """A plan minute as clock time, counted from when the plan was approved and sent (state["started_at"])."""
+    base = state.setdefault("started_at", datetime.now().strftime("%H:%M"))
+    h, m = (int(x) for x in str(base).split(":")[:2])
+    total = h * 60 + m + math.ceil(minute - 1e-9)
+    return f"{total // 60 % 24:02d}:{total % 60:02d}"
+
+
+def _unit(u) -> str:
+    return UNITS.get(u, u)
+
+
+def _place(z) -> str:
+    return ZONES.get(z, z)
+
+
+def _act(step) -> str:
+    return step.action.strip().rstrip(".")
+
+
+def _message(state, step, kind, lines) -> dict:
     state["sent"] += 1
-    head = {"GO": "GO", "WAIT": "WAIT", "UPDATE": "New time, still WAIT", "STAND_DOWN": "STAND DOWN", "REMINDER": "Please reply",
-            "GO_AND_WAIT": "Go there and WAIT"}[kind]
     return {"id": f"{state['dispatch_id']}-{state['sent']}", "dispatch_id": state["dispatch_id"], "department": step.department,
             "unit": step.unit, "option_id": step.option_id, "kind": kind,
-            "title": f"{DEPTS[step.department]}: {head}", "text": f"{UNITS.get(step.unit, step.unit)}: {text}"}
+            "title": f"{STATUS[kind]} · {_unit(step.unit)}", "text": "\n".join(x for x in lines if x)}
 
 
 def _low(text) -> str:
     return text[:1].lower() + text[1:]
 
 
-def _job(step) -> str:
-    return f"{step.action} ({ZONES.get(step.zone, step.zone)})"
+def _safety(state, plan, step) -> list[str]:
+    """Facts this job needs that an earlier job in this plan made true and its team reported Done. Never invented:
+    no such fact, no line. At most MAX_SAFETY lines: any more are joined onto the last one."""
+    done, lines = _done(state), []
+    for _, kinds, text in SAFETY:
+        for kind in kinds:
+            need = next((n for n in step.needs if n.split(":")[0] == kind), None)
+            giver = need and next((x for x in plan.steps if need in x.gives and x.option_id in done
+                                   and x.option_id != step.option_id), None)
+            if giver:
+                target = need.split(":", 1)[1] if ":" in need else ""
+                place = _place(target) if kind == "fire_out" and target in ZONES else _place(step.zone)
+                lines.append(text[kind].format(place=place, hospital=_hospital(state, step) if kind == "passable" else "",
+                                               unit=_unit(giver.unit), at=_clock(state, done[giver.option_id])))
+                break
+    return lines[:MAX_SAFETY - 1] + [" · ".join(lines[MAX_SAFETY - 1:])] if len(lines) > MAX_SAFETY else lines
 
 
-def _wait_text(state, plan, s, lead="") -> str:
-    prev = _before(plan, s)
-    where = "" if prev else f"Drive towards {ZONES.get(s.zone, s.zone)} now and stop at a safe distance. "
-    return (f"{lead}{_job(s)}. {where}Do NOT start until: {_waits_for(state, plan, s) or 'control sends GO'}. "
-            f"Planned minute {s.start} to {s.end}.")
+def _hospital(state, step) -> str:
+    """The hospital this incident sends casualties to, by name, if the data names it; else just "hospital".
+    The "outside the power cut" choices go to a hospital the data does not name."""
+    from module2_city import playbooks as pb
+    try:
+        hz = pb.hazards_for([Fact(**f) for f in state.get("facts") or []])
+    except Exception:
+        return "hospital"
+    if step.option_id in hz.get("far_hospital_options", []) or hz.get("hospital") not in ZONES:
+        return "hospital"
+    return ZONES[hz["hospital"]]
+
+
+def _first_line(s) -> str:
+    """The action as written, first letter capitalised, and where, unless the action already names the place."""
+    act, place = _act(s), _place(s.zone)
+    act = act[:1].upper() + act[1:]
+    return act if place.lower() in act.lower() else f"{act} at {place}"
+
+
+def _go(state, plan, s) -> list[str]:
+    return [_first_line(s), *_safety(state, plan, s), f"Aim to finish by {_clock(state, s.end)} · Tap Done when finished"]
+
+
+def _after(state, plan, step) -> str:
+    """What this job still waits for, in plain words: the job itself when there is one, else who must finish."""
+    true, jobs = _true(state, plan), []
+    for n in step.needs:
+        if n not in true:
+            who = next((s for s in plan.steps if n in s.gives), None)
+            if who and who not in jobs:
+                jobs.append(who)
+    prev = _before(plan, step)
+    mine = prev if prev and prev.option_id not in _done(state) else None
+    if mine and not jobs:
+        return f"you finish: {_low(_act(mine))}"
+    if len(jobs) == 1 and not mine:
+        return f"{_unit(jobs[0].unit)} finishes: {_low(_act(jobs[0]))}"
+    names = (["you"] if mine else []) + list(dict.fromkeys(_unit(j.unit) for j in jobs))
+    if not names:
+        return ""
+    return names[0] + " finishes" if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]} finish"
+
+
+def _wait(state, plan, s) -> list[str]:
+    return [f"Next: {_act(s)}", None if _before(plan, s) else "You can drive there now and wait at a safe distance",
+            f"Start after {_after(state, plan, s) or 'control says go'} (about {_clock(state, s.start)})"]
+
+
+def _late_reason(state, plan, step, now) -> str:
+    """The running job this one waits for, directly or further back, that is late. Empty if there is none."""
+    done, by_id = _done(state), {s.option_id: s for s in plan.steps}
+    seen, todo, late = set(), [step], []
+    while todo:
+        s = todo.pop()
+        prev = _before(plan, s)
+        for w in [x for n in s.needs for x in plan.steps if n in x.gives] + ([prev] if prev else []):
+            if w.option_id in seen or w.option_id in done:
+                continue
+            seen.add(w.option_id)
+            todo.append(w)
+            i = w.option_id
+            if i in state["go"] and (state["reports"].get(i, {}).get("state") == "late" or now >= state["due"].get(i, w.end)):
+                late.append(by_id[i])
+    if not late:
+        return ""
+    w = max(late, key=lambda x: x.end)
+    left = math.ceil(w.end - now)
+    if left >= 2:
+        return f"{_unit(w.unit)} needs {left} more minutes"
+    return f"{_unit(w.unit)} is almost done" if left == 1 else f"{_unit(w.unit)} is running late"
 
 
 def _advance(state, now) -> list[dict]:
@@ -160,11 +271,12 @@ def _advance(state, now) -> list[dict]:
             state["go"][s.option_id] = now
             state["due"][s.option_id] = s.end
             state["told"][s.option_id] = s.start
-            out.append(_message(state, s, "GO", f"GO. {_job(s)}. Should be done by minute {s.end}."))
+            out.append(_message(state, s, "GO", _go(state, plan, s)))
         elif s.option_id not in state["go"] and s.option_id not in _done(state):
             if s.option_id in state["told"] and s.start - state["told"][s.option_id] >= TELL_AFTER:
-                state["told"][s.option_id] = s.start
-                out.append(_message(state, s, "UPDATE", _wait_text(state, plan, s)))
+                was, state["told"][s.option_id] = state["told"][s.option_id], s.start
+                out.append(_message(state, s, "UPDATE", [f"Your start moved to {_clock(state, s.start)} (was {_clock(state, was)})",
+                                                          _late_reason(state, plan, s, now)]))
     if all(s.option_id in _done(state) for s in plan.steps):
         state["finished"] = now
     return out
@@ -176,8 +288,9 @@ def _outcome(state, messages=(), reason="", ignored=False) -> dict:
 
 
 # ---------- public ----------
-def start(result: dict, early=None) -> tuple[dict, list[dict]]:
-    """After the operator approves. Every team gets one message per job: GO, or WAIT and what it waits for."""
+def start(result: dict, early=None, started_at=None) -> tuple[dict, list[dict]]:
+    """After the operator approves. Every team gets one message per job: GO, or WAIT and what it waits for.
+    started_at ("HH:MM", when the plan was approved) is minute 0 of the plan: phones are told clock times from it."""
     from shared.connect import travel_times
     plan = result["plan"]
     times = travel_times(result.get("closed_roads") or [], result.get("dark_junctions") or [])
@@ -187,13 +300,14 @@ def start(result: dict, early=None) -> tuple[dict, list[dict]]:
              "work": {s.option_id: s.end - s.start for s in plan.steps}, "left": {s.unit: 0 for s in plan.steps},
              "first": {s.option_id: [s.start, s.end] for s in plan.steps},
              "reports": {}, "reached": [], "go": {}, "due": {}, "told": {}, "seen": [], "reminded": {}, "call": [],
-             "pending": None, "hold": None, "finished": None, "sent": 0, "now": 0}
+             "pending": None, "hold": None, "finished": None, "sent": 0, "now": 0,
+             "started_at": (started_at or datetime.now().strftime("%H:%M"))[:5]}
     messages = _advance(state, 0)
     plan = _plan(state)
     for s in plan.steps:
         if s.option_id not in state["go"]:
             state["told"][s.option_id] = s.start
-            messages.append(_message(state, s, "WAIT", _wait_text(state, plan, s)))
+            messages.append(_message(state, s, "WAIT", _wait(state, plan, s)))
     return state, messages
 
 
@@ -313,7 +427,8 @@ def _failed(state, plan, step, now) -> dict:
         rejected += more
     state["pending"] = None
     state["hold"] = f"{name} can't do it, and no safe plan is left. {why}"
-    messages = [_message(state, s, "WAIT", "HOLD. Do not start. Control is getting more help.") for s in plan.steps
+    messages = [_message(state, s, "WAIT", [f"Please hold and do not start yet: {_low(_act(s))}", "Control is getting more help"])
+                for s in plan.steps
                 if s.option_id not in state["go"] and s.option_id not in _done(state) and s.option_id not in gone]
     return _outcome(state, messages, state["hold"])
 
@@ -334,7 +449,8 @@ def approve(state: dict, operator: str, now: int | None = None) -> dict:
         return _outcome(state, reason=state["hold"])
     state["pending"] = None
     now_has, had = {(s.option_id, s.unit) for s in new.steps}, {(s.option_id, s.unit) for s in old.steps}
-    messages = [_message(state, s, "STAND_DOWN", f"STAND DOWN. You no longer need to: {_low(s.action)}.")
+    messages = [_message(state, s, "STAND_DOWN", [f"The new plan no longer needs you at {_place(s.zone)}. Thank you.",
+                                                  f"Approved by {operator.strip()} at {_clock(state, now)}"])
                 for s in old.steps if (s.option_id, s.unit) not in now_has and s.option_id not in _done(state)]
     for i in [i for i, r in state["reports"].items() if r["state"] == "failed"]:
         del state["reports"][i]
@@ -364,7 +480,7 @@ def approve(state: dict, operator: str, now: int | None = None) -> dict:
     for s in plan.steps:
         if s.option_id not in state["told"] and s.option_id not in state["go"] and s.option_id not in _done(state):
             state["told"][s.option_id] = s.start
-            messages.append(_message(state, s, "WAIT", _wait_text(state, plan, s, "NEW JOB. ")))
+            messages.append(_message(state, s, "WAIT", _wait(state, plan, s)))
     return _outcome(state, messages, f"New plan approved by {operator}. Last person out: minute {plan.last_person_out}.")
 
 
@@ -381,7 +497,8 @@ def tick(state: dict, now: int) -> dict:
         if i not in state["reminded"]:
             if now >= state["due"][i] + REMIND_AFTER:
                 state["reminded"][i] = now
-                messages.append(_message(state, s, "REMINDER", f"Is this done? {_job(s)}. Please tap a button."))
+                messages.append(_message(state, s, "REMINDER", [f"{_act(s)} was due by {_clock(state, state['due'][i])}. "
+                                                                 "Tap Done, Late or Can't do it."]))
         elif now >= state["reminded"][i] + REMIND_AFTER:
             state["call"].append(i)
             reason = f"No reply from {UNITS.get(s.unit, s.unit)}. Call them."

@@ -20,7 +20,7 @@ DEFAULT_SPEED = "Demo clock ×10"
 COLOR = {"police": "#2563eb", "eb": "#f59e0b", "fire_rescue": "#dc2626", "flood": "#0d9488"}
 STATUS = {"waiting": ("Wait", "grey"), "go": ("GO sent", "violet"), "reached": ("At the site", "violet"), "done": ("Done", "green"),
           "late": ("Late", "amber"), "problem": ("Can't do it", "red")}
-KIND = {"GO": "GO", "WAIT": "WAIT", "UPDATE": "New time", "STAND_DOWN": "Stand down", "REMINDER": "Reminder"}
+KIND = control.STATUS                  # the phone titles: "Go ahead", "Get ready", "Time changed", "Not needed now", ...
 
 
 def _ss():
@@ -99,7 +99,8 @@ def dispatch(r, ss):
         return
     ss["ops_feed"], ss["ops_failed"], ss["ops_polled"], ss["ops_shown"] = [], {}, 0, (False, False, False)
     ss["ops_clock"] = {"t0": time.time(), "base": 0, "speed": SPEEDS[DEFAULT_SPEED], "paused": False}
-    ss["ops"], messages = control.start({**r, "changes": list(ss.get("changes") or [])})
+    ss["ops"], messages = control.start({**r, "changes": list(ss.get("changes") or [])},
+                                        started_at=(ss.get("approved") or {}).get("at"))   # minute 0 = approval time
     _send(messages)
     ss["ops_clock"]["t0"] = time.time()
 
@@ -227,7 +228,7 @@ def _live():
                 st.button("Can't do it", key="radio_failed", on_click=_radio, args=(row, "failed"))
         st.markdown("#### Messages")
         st.markdown("".join(f'<div class="feed {x["tone"]}"><time>{x["at"]}</time><div>{e(x["text"])}'
-                            + (f'<small>{e(x["sub"])}</small>' if x["sub"] else "") + "</div></div>" for x in ss["ops_feed"][:40]),
+                            + (f'<small>{e(x["sub"]).replace(chr(10), "<br>")}</small>' if x["sub"] else "") + "</div></div>" for x in ss["ops_feed"][:40]),
                     unsafe_allow_html=True)
 
 
